@@ -1,7 +1,7 @@
 name: archetype
 services:
   meilisearch:
-    image: getmeili/meilisearch:v1.57.0
+    image: getmeili/meilisearch:v1.58.0
     restart: unless-stopped
     environment:
       # MEILI_MASTER_KEY and MEILISEARCH_API_KEY live in env_file and must match.
@@ -124,7 +124,7 @@ services:
       retries: 3
       start_period: 30s
   image_server:
-    image: daschswiss/sipi:v10.1.0  # keep in lockstep with backend/compose.yaml; see docs/sipi.md
+    image: daschswiss/sipi:v10.2.0  # keep in lockstep with backend/compose.yaml; see docs/sipi.md
     restart: unless-stopped
     user: "14:50"
     # SIPI has no internal memory cap and has been OOM-killed while rendering
@@ -218,7 +218,7 @@ services:
   redis:
     # Pinned exactly rather than to the floating `8-alpine` tag, which silently
     # walked 8.0 -> 8.8 in place and made deploys non-reproducible.
-    image: redis:8.10.3-alpine
+    image: redis:8.12.0-alpine
     restart: unless-stopped
     # Require a password (set REDIS_PASSWORD in env_file). No host `ports:` —
     # Redis is reachable only over the internal compose network by api/celery.
