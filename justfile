@@ -188,6 +188,10 @@ psql:
 postgres-upgrade-17-to-18:
     ./scripts/upgrade-postgres-17-to-18.sh
 
+# Upgrade an existing PG18 volume to PG19 (see docs/postgresql-19-upgrade.md)
+postgres-upgrade-18-to-19:
+    ./scripts/upgrade-postgres-18-to-19.sh
+
 # --- TLS / certificates ------------------------------------------------------
 
 # Obtain/renew Let's Encrypt certificates for the DOMAIN set in env_file

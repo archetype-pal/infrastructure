@@ -35,17 +35,17 @@ services:
     image: ${POSTGRES_IMAGE:-postgres:19.0-bookworm}
     restart: unless-stopped
     volumes:
-      # PostgreSQL 18 Docker images use versioned PGDATA under /var/lib/postgresql.
-      # Keep the volume mounted at the parent so future major upgrades can use
-      # the official versioned layout.
-      - postgres18:/var/lib/postgresql
+      # PostgreSQL 18+ Docker images use versioned PGDATA under /var/lib/postgresql.
+      # Each major gets its own volume; the previous one is kept for rollback
+      # (see docs/postgresql-19-upgrade.md).
+      - postgres19:/var/lib/postgresql
     environment:
       - POSTGRES_HOST=localhost
       - POSTGRES_PORT=5432
       - POSTGRES_DB=${POSTGRES_DB:-local}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-password}
-      - PGDATA=/var/lib/postgresql/18/docker
+      - PGDATA=/var/lib/postgresql/19/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
@@ -332,7 +332,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  postgres18:
+  postgres19:
   logs:
   meilisearch_data:
   redis_data:

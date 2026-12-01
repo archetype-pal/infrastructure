@@ -4,8 +4,8 @@ This is the operational contract for the Archetype Postgres database. It
 covers what is dumped, where the dumps land, how to verify them, and how
 to restore from one — both partially (single table) and fully.
 
-The on-disk Postgres data directory (the `postgres18` volume, mounted at
-`/var/lib/postgresql` with `PGDATA=/var/lib/postgresql/18/docker`)
+The on-disk Postgres data directory (the `postgres19` volume, mounted at
+`/var/lib/postgresql` with `PGDATA=/var/lib/postgresql/19/docker`)
 is **not** a backup. Volume corruption, an accidental `docker compose
 down -v`, or a host disk failure all destroy it in one step. The logical
 dumps produced by the `pg_backup` sidecar are the source of truth for

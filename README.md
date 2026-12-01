@@ -43,7 +43,7 @@ Following the instructions require a little bit of a technical background.
     `Dockerfile` with your own `NEXT_PUBLIC_*` build arguments and set
     `FRONTEND_IMAGE` to it.
 
-    Existing deployments with PostgreSQL 17 data need a one-time database upgrade before starting the normal PostgreSQL 18 stack. Follow [the PostgreSQL 18 upgrade runbook](./docs/postgresql-18-upgrade.md) first.
+    Existing deployments with PostgreSQL 18 data need a one-time database upgrade before starting the normal PostgreSQL 19 stack. Follow [the PostgreSQL 19 upgrade runbook](./docs/postgresql-19-upgrade.md) first (from PostgreSQL 17, run [the PostgreSQL 18 upgrade](./docs/postgresql-18-upgrade.md) before it).
 
 3. Run the project in the background 
     ```bash
