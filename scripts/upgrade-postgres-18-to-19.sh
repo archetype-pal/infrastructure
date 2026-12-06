@@ -59,6 +59,13 @@ export POSTGRES_DB="$DB_NAME"
 export POSTGRES_USER="$DB_USER"
 export POSTGRES_PASSWORD="$DB_PASSWORD"
 
+# env_file copied from an older env_file.example pins an 18 image here, which
+# would initialise PostgreSQL 18 data in the new volume and wedge the upgrade.
+case "$NEW_IMAGE" in
+  *:19|*:19[.-]*) ;;
+  *) echo "ERROR: POSTGRES_IMAGE is ${NEW_IMAGE}; set it to a PostgreSQL 19 image in env_file, .env and the shell." >&2; exit 1 ;;
+esac
+
 if [[ -n "${POSTGRES_DATABASES:-}" ]]; then
   IFS=',' read -r -a DB_NAMES <<< "$POSTGRES_DATABASES"
   DATABASE_SELECTION="${POSTGRES_DATABASES}"

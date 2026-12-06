@@ -14,7 +14,7 @@ A new installation has no older volume and needs nothing from this page. `just p
 
 Run this in a maintenance window. The site is down from the first step to the last; on beta that is a few minutes.
 
-1. Confirm the database name, user and password in `env_file`. The helper reads `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_IMAGE` from the shell or `env_file` (never `.env`) and exports them to every `docker compose` call it makes.
+1. Confirm the database name, user and password in `env_file`. The helper reads `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_IMAGE` from the shell or `env_file` (never `.env`) and exports them to every `docker compose` call it makes. If `env_file` or `.env` sets `POSTGRES_IMAGE` to a PostgreSQL 18 image, change it to `postgres:19.0-bookworm` (or remove it): the helper takes it as the image to upgrade to and refuses an 18 image, and the deploy would otherwise start PostgreSQL 18 on the upgraded data.
 2. Take a logical backup and copy it off the host:
 
    ```bash
