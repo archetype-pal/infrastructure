@@ -251,10 +251,17 @@ database_selection=${DATABASE_SELECTION}
 env_file=${ENV_FILE}
 EOF
 
+# Hold deploy.sh's lock: once the new volume exists its guard lets a deploy
+# through, and a poll-triggered one would start the stack mid-restore.
+if [[ -w /run/lock ]]; then
+  exec 9>/run/lock/archetype-deploy.lock
+  flock -n 9 || die "A deploy is running; rerun once it has finished."
+fi
+
 trap cleanup_old_container EXIT
 
-log "Stopping compose services that may write to PostgreSQL."
-docker compose stop api celery postgres >/dev/null 2>&1 || true
+log "Stopping compose services that may read or write PostgreSQL."
+docker compose stop api celery pg_backup postgres >/dev/null 2>&1 || true
 
 log "Starting temporary PostgreSQL 18 container."
 cleanup_old_container
