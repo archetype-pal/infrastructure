@@ -114,9 +114,9 @@ ITEM_IMAGE_DEFAULT_MODEL="manuscripts.HistoricalItem"
 # ADMIN_HIDDEN_FIELDS={"manuscripts.HistoricalItem": []}
 
 # Choices
-HISTORICAL_ITEM_TYPES="Agreement,Charter,Letter"
+HISTORICAL_ITEM_TYPES="Agreement,Brieve,Brieve-Charter,Charter,Charter/Brieve,Diploma,Inquest,Letter,Memorandum,Notification,Notitia,Papal letter,Receipt,Settlement"
 HISTORICAL_ITEM_HAIR_TYPES="FHFH,FHHF,HFFH,HFHF,Mixed"
-REPOSITORY_TYPES="Library,Institution,Person,Online Resource"
+REPOSITORY_TYPES="Library,Institution,Person,Online Resource,Unknown"
 CHARACTER_ITEM_TYPES="Majuscule Letter,Minuscule Letter,Numeral,Punctuation,Symbol,Accent"
 
 # --------------------------- FRONTEND CONFIGURATION ---------------------------
