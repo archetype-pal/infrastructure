@@ -67,5 +67,7 @@ The frontend's build fetches `https://ai.archetype-pal.ink/api/v1/` for static
 generation and still passes when that does not answer. So publish a new frontend
 image once the preview's API is up: an earlier one may hold empty pages.
 
-If beta recreates `image_server`, run `docker compose restart ai-nginx` here. nginx
-resolves it only at startup.
+ai-nginx looks up beta's `image_server` on each request, so beta recreating it
+needs nothing here. A checkout older than that change resolved it only at
+startup: `git pull`, then `scripts/preview-deploy.sh` after
+`rm /var/lib/archetype-poll/seen-preview`, or just `docker compose restart ai-nginx`.
