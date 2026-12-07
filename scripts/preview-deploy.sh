@@ -41,7 +41,11 @@ prev_backend="$(pin BACKEND_IMAGE)"
 prev_frontend="$(pin FRONTEND_IMAGE)"
 
 # nginx.tunnel.conf, pointed at this stack's services, so routes stay in step.
+# image_server is beta's and is recreated by beta's deploys, which never restart
+# ai-nginx: look it up on each request through Docker's DNS, not once at startup.
+# A proxy_pass naming a variable and no path still sends the URI unparsed.
 sed -e 's#http://api;#http://ai-api;#' -e 's#http://frontend:3000;#http://ai-frontend:3000;#' \
+    -e 's#proxy_pass http://image_server:1024;#resolver 127.0.0.11 valid=10s; set $sipi http://image_server:1024; proxy_pass $sipi;#' \
     nginx.tunnel.conf >nginx.preview.conf
 
 manage() { docker compose run --rm -T ai-api python manage.py "$@" </dev/null; }
