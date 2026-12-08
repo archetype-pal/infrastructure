@@ -33,7 +33,7 @@ The project uses **Docker Compose** as the primary method for running the applic
 Key services:
 - `api` - Django backend API (image pulled from ghcr.io/archetype-pal/backend)
 - `frontend` - Next.js frontend (image pulled from ghcr.io/archetype-pal/frontend)
-- `postgres` - PostgreSQL 18 database
+- `postgres` - PostgreSQL 19 database
 - `meilisearch` - Search engine (replaced Elasticsearch)
 - `redis` - Cache and Celery message broker
 - `celery` - Background task worker
