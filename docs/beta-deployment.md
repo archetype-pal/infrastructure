@@ -100,8 +100,9 @@ Gotchas found while building this host:
   each recipe call or the first one swallows the rest of the script.
 - Postgres credentials, `MEILI_ENV` and `REDIS_PASSWORD` are compose
   interpolation variables, so they must be in `.env`, not only in `env_file`.
-- The api reads `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` and `CACHE_URL`
-  from `env_file`; their defaults carry no Redis password, so set them there.
+- The api reads `CELERY_BROKER_URL` and `CELERY_RESULT_BACKEND` from
+  `env_file`; their defaults carry no Redis password, so set them there.
+  `compose.yaml` sets `CACHE_URL` itself.
 - nginx resolves the `api` and `frontend` upstreams once at startup. After any
   command that recreates those containers, restart nginx or it returns 502.
   `scripts/deploy.sh` does this itself.
@@ -128,11 +129,12 @@ Gotchas found while building this host:
 `.env`: `COMPOSE_FILE`, `BACKEND_IMAGE`, `FRONTEND_IMAGE`, `MEDIA_HOST_PATH`,
 `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `MEILI_ENV`,
 `REDIS_PASSWORD`, `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_CREDENTIALS_FILE`, and
-optionally `DRF_NUM_PROXIES` (defaults to 1) and the `SIPI_*` hardening keys.
-Compose reads both only from here: its `environment:` values override
+optionally `DRF_NUM_PROXIES` (defaults to 1), `WEB_CONCURRENCY` (API workers,
+defaults to 2) and the `SIPI_*` hardening keys.
+Compose reads these only from here: its `environment:` values override
 `env_file`, and SIPI gets no `env_file` at all.
 
 `env_file`: everything in `env_file.example`, plus `CELERY_BROKER_URL`,
-`CELERY_RESULT_BACKEND`, `CACHE_URL`, `SECURE_SSL_REDIRECT=False` and
+`CELERY_RESULT_BACKEND`, `SECURE_SSL_REDIRECT=False` and
 `INTERNAL_API_URL=http://api`. With `MEILI_ENV=production`, also set
 `MEILISEARCH_API_KEY` to the value of `MEILI_MASTER_KEY`.
