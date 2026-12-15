@@ -75,6 +75,14 @@ services:
       # orange cloud over the direct nginx.conf stack). Override it in .env:
       # this `environment:` value beats anything set in env_file.
       DRF_NUM_PROXIES: ${DRF_NUM_PROXIES:-1}
+      # uvicorn's worker count. Python runs one request's code at a time per
+      # process, so with a single worker a heavy request slows every other
+      # visitor. Each worker takes 110-190 MB and up to 20 Postgres connections
+      # (DB_POOL_MAX_SIZE). Two leave the other containers room on a 4 vCPU /
+      # 8 GB host. Override it in .env, like DRF_NUM_PROXIES.
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      # The workers count throttled requests (logins included) together here.
+      CACHE_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
     env_file: env_file
     volumes:
       - ./storage:/app/storage
@@ -251,6 +259,8 @@ services:
       # Redis now requires a password; include it in the broker/result URLs.
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD}@redis:6379/0
+      # Same database as the api: both take the search-reindex lock in it.
+      - CACHE_URL=redis://:${REDIS_PASSWORD}@redis:6379/1
       - MEILISEARCH_URL=http://meilisearch:7700
       # The image-upload ingest task (apps.uploads) ends by requesting a real
       # tile from SIPI to prove the converted JP2 is servable. IIIF_HOST in
