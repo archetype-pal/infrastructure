@@ -35,13 +35,10 @@ Following the instructions require a little bit of a technical background.
     [beta deployment](./docs/beta-deployment.md#environment-keys) shows a
     working split between the two files.
 
-    The frontend image has its public URLs baked in at build time, so use the
-    tag built for your domain (see `.github/workflows/cd.yml` in the frontend
-    repo): `latest` is built for `betaarchetype.gla.ac.uk`, `staging-source`
-    for `archetype.gla.ac.uk`, `ker` for `ker.arts.gla.ac.uk` and `beta` for
-    `beta.archetype-pal.ink`. For any other domain, build the frontend's
-    `Dockerfile` with your own `NEXT_PUBLIC_*` build arguments and set
-    `FRONTEND_IMAGE` to it.
+    One frontend image serves every domain. Its public URLs follow `DOMAIN` in
+    `env_file` (see [`frontend.env`](./frontend.env)) and are read when the
+    container starts. Frontend images built before this have one domain baked in
+    and ignore these settings.
 
     Existing deployments with PostgreSQL 17 data need a one-time database upgrade before starting the normal PostgreSQL 18 stack. Follow [the PostgreSQL 18 upgrade runbook](./docs/postgresql-18-upgrade.md) first.
 
