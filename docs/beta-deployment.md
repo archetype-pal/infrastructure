@@ -62,8 +62,9 @@ Actions tab or `gh workflow run beta-maintenance.yml -f task=<task>`:
 If image deploys stop, check the timer first (`status` task above); the
 workflow has no schedule to disable.
 
-The frontend inlines `NEXT_PUBLIC_*` at build time, so this domain has its own
-image: the `beta` build in the frontend repo's `cd.yml`.
+`frontend:beta` and `frontend:latest` name the same image. The frontend reads its
+public URLs when it starts, from `frontend.env`, which builds them from `DOMAIN`
+in `env_file`. Images from before that change have them baked in and ignore it.
 
 ## Rebuilding the host from scratch
 
@@ -112,7 +113,7 @@ Gotchas found while building this host:
 - `NEXT_PUBLIC_IIIF_UPSTREAM` is the bare origin, never `…/sipi`. The frontend
   keeps `/sipi` from the API's IIIF URLs when it builds `/iiif-proxy` paths, so
   a `/sipi` upstream doubles the segment and every manuscript image 404s. It is
-  baked in at build time, so the fix is in the frontend's `cd.yml`.
+  set in `frontend.env`.
 - Django serves `/media` only with `DEBUG` on; nginx serves it from the media
   mount instead. Without that, the home-page carousel images 404.
 - `SECURE_SSL_REDIRECT=False`: public traffic is always HTTPS at the edge, and

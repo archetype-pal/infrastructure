@@ -113,7 +113,10 @@ services:
     # source bind-mount belongs in a dev override file, not here.
     image: ${FRONTEND_IMAGE:-ghcr.io/archetype-pal/frontend:latest}
     restart: unless-stopped
-    env_file: env_file
+    # In this order: frontend.env builds the public URLs from env_file's DOMAIN.
+    env_file:
+      - env_file
+      - frontend.env
     depends_on:
       api:
         condition: service_healthy
