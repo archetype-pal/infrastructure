@@ -25,7 +25,7 @@ Run this in one sitting. The site stays up through step 3 and is down from step 
    ```
 
 3. **Merge** the commit that moves compose to PostgreSQL 19 (on beta, merging pulls it onto the host). Every deploy now stops at the guard above and the PostgreSQL 18 stack keeps serving. Until step 4 has run, do not start anything else through compose, such as the beta-maintenance `reindex` task: its `docker compose run` could start PostgreSQL 19 on an empty volume.
-4. **Upgrade:**
+4. **Upgrade.** If another stack uses this PostgreSQL, stop it first so that it writes nothing while its database is copied. On beta that is the AI preview: run `docker compose stop` in `/srv/archetype/preview`, and `docker compose up -d` there after step 5.
 
    ```bash
    just postgres-upgrade-18-to-19          # interactive
