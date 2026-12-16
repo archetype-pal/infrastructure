@@ -62,8 +62,9 @@ Actions tab or `gh workflow run beta-maintenance.yml -f task=<task>`:
 If image deploys stop, check the timer first (`status` task above); the
 workflow has no schedule to disable.
 
-The frontend inlines `NEXT_PUBLIC_*` at build time, so this domain has its own
-image: the `beta` build in the frontend repo's `cd.yml`.
+`frontend:beta` and `frontend:latest` name the same image. The frontend reads its
+public URLs when it starts, from `frontend.env`, which builds them from `DOMAIN`
+in `env_file`. Images from before that change have them baked in and ignore it.
 
 ## Rebuilding the host from scratch
 
@@ -100,8 +101,9 @@ Gotchas found while building this host:
   each recipe call or the first one swallows the rest of the script.
 - Postgres credentials, `MEILI_ENV` and `REDIS_PASSWORD` are compose
   interpolation variables, so they must be in `.env`, not only in `env_file`.
-- The api reads `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` and `CACHE_URL`
-  from `env_file`; their defaults carry no Redis password, so set them there.
+- The api reads `CELERY_BROKER_URL` and `CELERY_RESULT_BACKEND` from
+  `env_file`; their defaults carry no Redis password, so set them there.
+  `compose.yaml` sets `CACHE_URL` itself.
 - nginx resolves the `api` and `frontend` upstreams once at startup. After any
   command that recreates those containers, restart nginx or it returns 502.
   `scripts/deploy.sh` does this itself.
@@ -112,7 +114,7 @@ Gotchas found while building this host:
 - `NEXT_PUBLIC_IIIF_UPSTREAM` is the bare origin, never `…/sipi`. The frontend
   keeps `/sipi` from the API's IIIF URLs when it builds `/iiif-proxy` paths, so
   a `/sipi` upstream doubles the segment and every manuscript image 404s. It is
-  baked in at build time, so the fix is in the frontend's `cd.yml`.
+  set in `frontend.env`.
 - Django serves `/media` only with `DEBUG` on; nginx serves it from the media
   mount instead. Without that, the home-page carousel images 404.
 - `SECURE_SSL_REDIRECT=False`: public traffic is always HTTPS at the edge, and
@@ -128,11 +130,12 @@ Gotchas found while building this host:
 `.env`: `COMPOSE_FILE`, `BACKEND_IMAGE`, `FRONTEND_IMAGE`, `MEDIA_HOST_PATH`,
 `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `MEILI_ENV`,
 `REDIS_PASSWORD`, `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_CREDENTIALS_FILE`, and
-optionally `DRF_NUM_PROXIES` (defaults to 1) and the `SIPI_*` hardening keys.
-Compose reads both only from here: its `environment:` values override
+optionally `DRF_NUM_PROXIES` (defaults to 1), `WEB_CONCURRENCY` (API workers,
+defaults to 2) and the `SIPI_*` hardening keys.
+Compose reads these only from here: its `environment:` values override
 `env_file`, and SIPI gets no `env_file` at all.
 
 `env_file`: everything in `env_file.example`, plus `CELERY_BROKER_URL`,
-`CELERY_RESULT_BACKEND`, `CACHE_URL`, `SECURE_SSL_REDIRECT=False` and
+`CELERY_RESULT_BACKEND`, `SECURE_SSL_REDIRECT=False` and
 `INTERNAL_API_URL=http://api`. With `MEILI_ENV=production`, also set
 `MEILISEARCH_API_KEY` to the value of `MEILI_MASTER_KEY`.
