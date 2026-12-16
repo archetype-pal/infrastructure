@@ -65,6 +65,7 @@ IIIF_HOST=http://localhost/sipi
 # SIPI_LOGLEVEL=WARNING  # set DEBUG only for local debugging
 
 # Hosts for the nginx server -- Replace with your domain for API and website
+# The frontend's public URLs follow it too: see frontend.env.
 DOMAIN=localhost
 
 # CORS and Hosts
@@ -114,9 +115,9 @@ ITEM_IMAGE_DEFAULT_MODEL="manuscripts.HistoricalItem"
 # ADMIN_HIDDEN_FIELDS={"manuscripts.HistoricalItem": []}
 
 # Choices
-HISTORICAL_ITEM_TYPES="Agreement,Charter,Letter"
+HISTORICAL_ITEM_TYPES="Agreement,Brieve,Brieve-Charter,Charter,Charter/Brieve,Diploma,Inquest,Letter,Memorandum,Notification,Notitia,Papal letter,Receipt,Settlement"
 HISTORICAL_ITEM_HAIR_TYPES="FHFH,FHHF,HFFH,HFHF,Mixed"
-REPOSITORY_TYPES="Library,Institution,Person,Online Resource"
+REPOSITORY_TYPES="Library,Institution,Person,Online Resource,Unknown"
 CHARACTER_ITEM_TYPES="Majuscule Letter,Minuscule Letter,Numeral,Punctuation,Symbol,Accent"
 
 # ------------------------------- AI PROGRAMME -------------------------------
@@ -188,6 +189,3 @@ ML_OPENROUTER_API_KEY=
 # LEARN_RETENTION_DAYS=30
 # Seconds a lesson or an answer may run on the worker before it gives up.
 # LEARN_TIME_LIMIT=1800
-
-# --------------------------- FRONTEND CONFIGURATION ---------------------------
-NEXT_PUBLIC_API_URL=http://localhost
