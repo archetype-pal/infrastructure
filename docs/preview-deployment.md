@@ -63,9 +63,11 @@ followed by `docker compose up -d`. The site-wide cap is $10 a day.
 - **Taking it down:** `docker compose down` in the preview checkout, disable the
   timer, then drop `archetype_ai` and `ai_preview`, and the `ai_*` indexes.
 
-The frontend's build fetches `https://ai.archetype-pal.ink/api/v1/` for static
-generation and still passes when that does not answer. So publish a new frontend
-image once the preview's API is up: an earlier one may hold empty pages.
+The frontend reads its public URLs when it starts, from `frontend.env`, which
+builds them from `DOMAIN` in the preview's `env_file`.
+
+The timer deploys images only. After a change to this branch, run `git pull` in the
+preview checkout.
 
 ai-nginx looks up beta's `image_server` on each request, so beta recreating it
 needs nothing here. A checkout older than that change resolved it only at
