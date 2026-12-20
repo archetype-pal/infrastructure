@@ -5,9 +5,9 @@ SITE_NAME="Default Archetype"
 # Database
 # Change the username and password for improved security.
 # Keep POSTGRES_DB, POSTGRES_USER, and POSTGRES_PASSWORD aligned with DATABASE_URL.
-# Only scripts/upgrade-postgres-17-to-18.sh reads POSTGRES_IMAGE here; compose
-# takes it from `.env` (default postgres:18.6-bookworm).
-POSTGRES_IMAGE=postgres:18.6-bookworm
+# Only the scripts/upgrade-postgres-*.sh helpers read POSTGRES_IMAGE here, as the
+# image to upgrade to; compose takes it from `.env` (default postgres:19.0-bookworm).
+POSTGRES_IMAGE=postgres:19.0-bookworm
 POSTGRES_DB=local
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=password
