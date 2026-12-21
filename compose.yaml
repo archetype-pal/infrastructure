@@ -135,7 +135,7 @@ services:
       retries: 3
       start_period: 30s
   image_server:
-    image: daschswiss/sipi:v10.2.0  # keep in lockstep with backend/compose.yaml; see docs/sipi.md
+    image: daschswiss/sipi:v11.0.0  # keep in lockstep with backend/compose.yaml; see docs/sipi.md
     restart: unless-stopped
     user: "14:50"
     # SIPI has no internal memory cap and has been OOM-killed while rendering
