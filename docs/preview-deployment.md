@@ -67,7 +67,8 @@ The frontend reads its public URLs when it starts, from `frontend.env`, which
 builds them from `DOMAIN` in the preview's `env_file`.
 
 The timer deploys images only. After a change to this branch, run `git pull` in the
-preview checkout.
+preview checkout, then `rm /var/lib/archetype-poll/seen-preview` so the next timer run
+applies it.
 
 ai-nginx looks up beta's `image_server` on each request, so beta recreating it
 needs nothing here. A checkout older than that change resolved it only at
