@@ -139,7 +139,7 @@ services:
 
   # Its own tunnel, so beta's tunnel and nginx need no change for this hostname.
   ai-cloudflared:
-    image: cloudflare/cloudflared:2026.10.3
+    image: cloudflare/cloudflared:2026.12.2
     restart: unless-stopped
     command:
       - tunnel
