@@ -44,8 +44,11 @@ prev_frontend="$(pin FRONTEND_IMAGE)"
 # image_server is beta's and is recreated by beta's deploys, which never restart
 # ai-nginx: look it up on each request through Docker's DNS, not once at startup.
 # A proxy_pass naming a variable and no path still sends the URI unparsed.
+# The assistant's routes are beta's alone; ai-nginx cannot resolve the host and
+# would not start with them.
 sed -e 's#http://api;#http://ai-api;#' -e 's#http://frontend:3000;#http://ai-frontend:3000;#' \
     -e 's#proxy_pass http://image_server:1024;#resolver 127.0.0.11 valid=10s; set $sipi http://image_server:1024; proxy_pass $sipi;#' \
+    -e 's#proxy_pass http://host.docker.internal:[0-9]*;#return 404;#' \
     nginx.tunnel.conf >nginx.preview.conf
 
 manage() { docker compose run --rm -T ai-api python manage.py "$@" </dev/null; }
@@ -53,6 +56,8 @@ manage() { docker compose run --rm -T ai-api python manage.py "$@" </dev/null; }
 deploy() {
     set_pin BACKEND_IMAGE "$backend"
     set_pin FRONTEND_IMAGE "$frontend"
+    # As in deploy.sh: digest-pinned images never count as dangling, so -a.
+    docker image prune -a -f --filter "until=72h" >/dev/null
     docker compose pull --quiet --ignore-buildable
     manage migrate --noinput
     docker compose up -d --remove-orphans --wait --wait-timeout 300
@@ -78,7 +83,6 @@ set +e
 status=$?
 set -e
 if [ "$status" -eq 0 ]; then
-    docker image prune -f >/dev/null
     echo "Deploy OK."
     exit 0
 fi
