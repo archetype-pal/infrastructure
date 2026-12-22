@@ -101,7 +101,10 @@ services:
     image: ${FRONTEND_IMAGE:-ghcr.io/archetype-pal/frontend:ai-preview}
     restart: unless-stopped
     mem_limit: 768m
-    env_file: env_file
+    # In this order: frontend.env builds the public URLs from env_file's DOMAIN.
+    env_file:
+      - env_file
+      - frontend.env
     depends_on:
       ai-api:
         condition: service_healthy
