@@ -88,4 +88,6 @@ echo "Deploy failed; restoring the previous images." >&2
 set_pin BACKEND_IMAGE "$prev_backend"
 set_pin FRONTEND_IMAGE "$prev_frontend"
 docker compose up -d --remove-orphans --wait --wait-timeout 300 || true
+# nginx still points at the replaced api and frontend containers.
+docker compose restart ai-nginx || true
 exit 1
