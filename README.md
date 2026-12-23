@@ -105,16 +105,20 @@ docker push geourjoa/archetype-backend:prod-latest
     ```bash
     >>> just migrate
     ```
-5. Collect the static files. Without them, API pages opened in a browser (the
+5. Create the first admin account. A new database has none.
+    ```bash
+    >>> docker compose exec api python manage.py createsuperuser
+    ```
+6. Collect the static files. Without them, API pages opened in a browser (the
    browsable API) return a 500.
     ```bash
     >>> just collectstatic
     ```
-6. Build the search indexes (creates the Meilisearch schemas and loads documents from the DB)
+7. Build the search indexes (creates the Meilisearch schemas and loads documents from the DB)
     ```bash
     >>> just reindex
     ```
-7. Open `https://<DOMAIN>` in your browser.
+8. Open `https://<DOMAIN>` in your browser.
 
 > Run `just` (or `just --list`) at any time to see every available command.
 
