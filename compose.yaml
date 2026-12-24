@@ -100,7 +100,7 @@ services:
     healthcheck:
       # The api image is minimal; use Python (always present) rather than
       # assuming curl/wget. Any HTTP response (even a 4xx HTTPError) from the
-      # schema endpoint proves the WSGI app is up and routing; a connection
+      # version endpoint proves the WSGI app is up and routing; a connection
       # refusal (process not serving) raises URLError and fails the check.
       # urllib raises HTTPError on 4xx/5xx, so swallow it via contextlib.suppress.
       # X-Forwarded-Proto: https stops SECURE_SSL_REDIRECT from bouncing the probe to https.
@@ -108,7 +108,7 @@ services:
         - "CMD"
         - "python"
         - "-c"
-        - "import urllib.request,urllib.error,contextlib; exec(\"with contextlib.suppress(urllib.error.HTTPError): urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:80/api/v1/schema/', headers={'X-Forwarded-Proto': 'https'}), timeout=5)\")"
+        - "import urllib.request,urllib.error,contextlib; exec(\"with contextlib.suppress(urllib.error.HTTPError): urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:80/api/v1/version/', headers={'X-Forwarded-Proto': 'https'}), timeout=5)\")"
       interval: 30s
       timeout: 10s
       retries: 3

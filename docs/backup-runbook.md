@@ -92,24 +92,36 @@ parallel database" below.
 it, and `docker compose` must resolve *this* stack's `compose.yaml` (project
 `archetype`) — see the warning after step 5.
 
-```sh
-# 1. Stop services that write to the DB. Keep postgres running.
-docker compose stop api celery
+On beta, a deploy can start in the middle. Before step 1, stop its timer with
+`systemctl stop archetype-poll.timer`, and hold the lock against the
+`deploy-beta` workflow in a second terminal:
+`flock /run/lock/archetype-deploy.lock sleep infinity`. After step 5, end that
+command and run the `deploy-beta` workflow: it starts the timer again and
+deploys any image published in the meantime.
 
-# 2. Drop and recreate the target database.
+```sh
+# 1. Stop everything that uses the DB. Keep postgres running.
+docker compose stop api celery pg_backup
+
+# 2. Check the dump, then replace the database's contents with it.
+#    It runs in one transaction that stops on the first error and commits only
+#    once the whole dump has been read, so a dump that does not load, or a
+#    connection that drops, leaves the present data untouched.
 #    -U/-d default to POSTGRES_USER/POSTGRES_DB (postgres/local unless
 #    env_file overrides them). Confirm before running against production.
-docker compose exec postgres psql -U postgres -d postgres \
-    -c "DROP DATABASE local;"
-docker compose exec postgres psql -U postgres -d postgres \
-    -c "CREATE DATABASE local OWNER postgres;"
+DUMP=backups/local-20260518T040000Z.sql.gz
+gunzip -t "$DUMP" && {
+    echo 'BEGIN; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+    gunzip -c "$DUMP" && echo 'COMMIT;'
+} | docker compose exec -T postgres psql -U postgres -d local \
+    -v ON_ERROR_STOP=1 --quiet
 
-# 3. Restore the dump (replace with the dump you want).
-gunzip -c backups/local-20260518T040000Z.sql.gz \
-    | docker compose exec -T postgres psql -U postgres -d local
+# 3. Bring services back up, and nginx with them: it keeps the old api address.
+docker compose up -d api celery pg_backup
+docker compose restart nginx
 
-# 4. Bring services back up.
-docker compose up -d api celery
+# 4. Apply the migrations that are newer than the dump.
+just migrate
 
 # 5. Rebuild the search indexes from the restored DB — from HERE, not ../api.
 just sync-all-search-indexes
