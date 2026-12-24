@@ -22,7 +22,7 @@ self-documenting list. The common ones:
 - `just celery_status` - Inspect active Celery workers
 - `just backup` - Take a one-off gzipped pg_dump into `./backups/`
 - `just postgres-version` / `just postgres-upgrade-17-to-18` - PostgreSQL version / major upgrade
-- `just certbot` - Obtain/renew Let's Encrypt certificates
+- `just certbot-first` / `just certbot` - First Let's Encrypt certificate (nginx not needed) / renewal
 
 **Note:** Run just recipes from the `infrastructure/` directory (or pass
 `--justfile infrastructure/justfile --working-directory infrastructure` from elsewhere).

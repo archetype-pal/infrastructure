@@ -20,9 +20,10 @@ DATABASE_URL="postgresql://postgres:password@postgres:5432/local"
 #   not from this file, and defaults to development), set a long random
 #   MEILI_MASTER_KEY (>= 16 bytes) here, and set MEILISEARCH_API_KEY to the same
 #   value so the api and celery containers can authenticate.
-# - LOCAL DEV: leave MEILI_ENV unset to run without a key.
-MEILI_MASTER_KEY=""
-MEILISEARCH_API_KEY=""
+# - LOCAL DEV: leave MEILI_ENV unset and both keys commented out to run without a
+#   key. Don't set them to "": Meilisearch then refuses every request.
+# MEILI_MASTER_KEY=
+# MEILISEARCH_API_KEY=
 
 # Search auto-sync: every write to a model a search index depends on pushes an
 # incremental update to Meilisearch (an msDesc area edit re-syncs only its item

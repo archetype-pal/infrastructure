@@ -65,14 +65,13 @@ logs:
 # opened in a BROWSER (Accept: text/html -> the browsable API) returns a hard
 # 500, while the same URL fetched with curl returns 200 JSON. Easy to miss.
 #
-# The api container runs as uid 999, so STATIC_ROOT must be writable by it; the
-# recipe creates it 0777 first because the host ./storage is usually owned by a
-# different uid.
+# The api container runs as uid 999, so STATIC_ROOT must be writable by it. The
+# recipe creates it from inside the container, as root: on a first install Docker
+# has just created ./storage owned by root, so the host user cannot.
 #
 # Collect static assets into STATIC_ROOT (run after every deploy/image bump)
 collectstatic:
-    mkdir -p storage/staticfiles
-    chmod 777 storage/staticfiles
+    docker compose exec -T -u root api sh -c 'mkdir -p /app/storage/staticfiles && chown -R archetype:archetype /app/storage/staticfiles'
     docker compose exec -T api python manage.py collectstatic --noinput
 
 # Resync every postgres sequence in the public schema to MAX(id) of its owning
@@ -190,7 +189,16 @@ postgres-upgrade-17-to-18:
 
 # --- TLS / certificates ------------------------------------------------------
 
-# Obtain/renew Let's Encrypt certificates for the DOMAIN set in env_file
+# Get the first certificate for the DOMAIN in env_file; nginx cannot start without one, so certbot answers on port 80 itself
+certbot-first *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    domain="$(grep -E '^[[:space:]]*DOMAIN=' env_file | tail -n1 | cut -d= -f2- | tr -d '"' | xargs)"
+    test -n "$domain" || { echo "DOMAIN is not set in env_file" >&2; exit 1; }
+    docker compose stop nginx
+    docker compose run --rm --no-deps -p 80:80 certbot certonly --standalone -d "$domain" {{ARGS}}
+
+# Renew the Let's Encrypt certificate for the DOMAIN set in env_file, through the running nginx
 certbot:
     #!/usr/bin/env bash
     set -euo pipefail
