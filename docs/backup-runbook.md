@@ -96,7 +96,8 @@ On beta, a deploy can start in the middle. Before step 1, stop its timer with
 `systemctl stop archetype-poll.timer`, and hold the lock against the
 `deploy-beta` workflow in a second terminal:
 `flock /run/lock/archetype-deploy.lock sleep infinity`. After step 5, end that
-command and start the timer again.
+command and run the `deploy-beta` workflow: it starts the timer again and
+deploys any image published in the meantime.
 
 ```sh
 # 1. Stop everything that uses the DB. Keep postgres running.
