@@ -42,7 +42,8 @@ Following the instructions require a little bit of a technical background.
 
     Existing deployments with PostgreSQL 17 data need a one-time database upgrade before starting the normal PostgreSQL 18 stack. Follow [the PostgreSQL 18 upgrade runbook](./docs/postgresql-18-upgrade.md) first.
 
-3. Get a certificate, then run the project in the background
+3. Point an `A record` for `DOMAIN` at your server, get a certificate, then run
+    the project in the background
     ```bash
     >>> just certbot-first
     >>> just up-bg
