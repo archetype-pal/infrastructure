@@ -76,6 +76,10 @@ DOMAIN=localhost
 # DisallowedHost (a 400) otherwise, which silently empties SSR-rendered sections.
 ALLOWED_HOSTS=localhost,api
 
+# Where the frontend's server reaches the API: straight over the compose network
+# instead of out through the public address and back.
+INTERNAL_API_URL=http://api
+
 # CORS origins are the http/https + domain names that will run your frontend.
 CORS_ALLOWED_ORIGINS=http://localhost
 
@@ -94,25 +98,6 @@ PASV_MIN_PORT=21100
 PASV_MAX_PORT=21110
 
 # ----------------------------------------------------------------------
-
-# Application configuration
-ENABLE_PUBLICATIONS_APP=true
-APP_NAME_MANUSCRIPTS=Manuscripts
-
-# Model names
-MODEL_DISPLAY_NAME_HISTORICAL_ITEM="Historical Item"
-MODEL_DISPLAY_NAME_CATALOGUE_NUMBER="Catalogue Number"
-MODEL_DISPLAY_NAME_POSITION="Position"
-MODEL_DISPLAY_NAME_DATE="Date"
-
-# Field names
-FIELD_DISPLAY_NAME_HISTORICAL_ITEM_HAIR_TYPE="Hair Type"
-FIELD_DISPLAY_NAME_CURRENT_ITEM_SHELFMARK=str, "Shelfmark"
-FIELD_DISPLAY_NAME_DATE_MIN="Minimum weight"
-FIELD_DISPLAY_NAME_DATE_MAX="Maximum weight"
-FIELD_DISPLAY_LOCUS="Locus"
-ITEM_IMAGE_DEFAULT_MODEL="manuscripts.HistoricalItem"
-# ADMIN_HIDDEN_FIELDS={"manuscripts.HistoricalItem": []}
 
 # Choices
 HISTORICAL_ITEM_TYPES="Agreement,Brieve,Brieve-Charter,Charter,Charter/Brieve,Diploma,Inquest,Letter,Memorandum,Notification,Notitia,Papal letter,Receipt,Settlement"

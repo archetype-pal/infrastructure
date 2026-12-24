@@ -93,27 +93,35 @@ it, and `docker compose` must resolve *this* stack's `compose.yaml` (project
 `archetype`) — see the warning after step 5.
 
 ```sh
-# 1. Stop services that write to the DB. Keep postgres running.
-docker compose stop api celery
+# 1. Stop everything that uses the DB. Keep postgres running.
+docker compose stop api celery pg_backup
 
-# 2. Drop and recreate the target database.
+# 2. Check the dump, then replace the database's contents with it.
+#    It runs in one transaction that stops on the first error, so a dump that
+#    does not load leaves the present data untouched.
 #    -U/-d default to POSTGRES_USER/POSTGRES_DB (postgres/local unless
 #    env_file overrides them). Confirm before running against production.
-docker compose exec postgres psql -U postgres -d postgres \
-    -c "DROP DATABASE local;"
-docker compose exec postgres psql -U postgres -d postgres \
-    -c "CREATE DATABASE local OWNER postgres;"
+DUMP=backups/local-20260518T040000Z.sql.gz
+gunzip -t "$DUMP" && {
+    echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+    gunzip -c "$DUMP"
+} | docker compose exec -T postgres psql -U postgres -d local \
+    -v ON_ERROR_STOP=1 --single-transaction --quiet
 
-# 3. Restore the dump (replace with the dump you want).
-gunzip -c backups/local-20260518T040000Z.sql.gz \
-    | docker compose exec -T postgres psql -U postgres -d local
+# 3. Bring services back up, and nginx with them: it keeps the old api address.
+docker compose up -d api celery pg_backup
+docker compose restart nginx
 
-# 4. Bring services back up.
-docker compose up -d api celery
+# 4. Apply the migrations that are newer than the dump.
+just migrate
 
 # 5. Rebuild the search indexes from the restored DB — from HERE, not ../api.
 just sync-all-search-indexes
 ```
+
+On beta, the deploy timer can start a deploy in the middle. Hold its lock in a
+second terminal until step 5 is done:
+`flock /run/lock/archetype-deploy.lock sleep infinity`.
 
 The Meilisearch rebuild is required because the indexes will still
 reference rows from the pre-restore state.
