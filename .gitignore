@@ -11,3 +11,6 @@ certs/*
 
 # Uploaded media / runtime storage
 storage/
+
+# Rules of one installation (site.d/README.md)
+site.d/*.conf

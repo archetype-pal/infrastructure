@@ -73,7 +73,8 @@ in `env_file`. Images from before that change have them baked in and ignore it.
 3. `cloudflared tunnel create <name>` on a machine logged in to Cloudflare; copy
    the credentials JSON to `/srv/archetype/cloudflared/credentials.json` and
    `chown 65532:65532` it (the cloudflared image runs as that uid).
-4. Write `env_file` and `.env` (see the keys below) with fresh secrets.
+4. Write `env_file` and `.env` (see the keys below) with fresh secrets, and put
+   back `site.d/*.conf` from your copy.
 5. Copy media: `rsync -a --partial media/ root@HOST:/srv/archetype/media/`.
 6. `docker compose up -d --wait postgres meilisearch redis`, then restore a
    custom-format (`pg_dump -Fc`) dump:
