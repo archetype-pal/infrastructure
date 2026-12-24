@@ -77,8 +77,10 @@ DOMAIN=localhost
 ALLOWED_HOSTS=localhost,api
 
 # Where the frontend's server reaches the API: straight over the compose network
-# instead of out through the public address and back.
+# instead of out through the public address and back. These calls are plain HTTP,
+# so Django must not redirect them; nginx or Cloudflare already enforces HTTPS.
 INTERNAL_API_URL=http://api
+SECURE_SSL_REDIRECT=False
 
 # CORS origins are the http/https + domain names that will run your frontend.
 CORS_ALLOWED_ORIGINS=http://localhost

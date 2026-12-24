@@ -135,7 +135,6 @@ defaults to 2) and the `SIPI_*` hardening keys.
 Compose reads these only from here: its `environment:` values override
 `env_file`, and SIPI gets no `env_file` at all.
 
-`env_file`: everything in `env_file.example`, plus `CELERY_BROKER_URL`,
-`CELERY_RESULT_BACKEND`, `SECURE_SSL_REDIRECT=False` and
-`INTERNAL_API_URL=http://api`. With `MEILI_ENV=production`, also set
+`env_file`: everything in `env_file.example`, plus `CELERY_BROKER_URL` and
+`CELERY_RESULT_BACKEND`. With `MEILI_ENV=production`, also set
 `MEILISEARCH_API_KEY` to the value of `MEILI_MASTER_KEY`.

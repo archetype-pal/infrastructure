@@ -92,21 +92,28 @@ parallel database" below.
 it, and `docker compose` must resolve *this* stack's `compose.yaml` (project
 `archetype`) — see the warning after step 5.
 
+On beta, a deploy can start in the middle. Before step 1, stop its timer with
+`systemctl stop archetype-poll.timer`, and hold the lock against the
+`deploy-beta` workflow in a second terminal:
+`flock /run/lock/archetype-deploy.lock sleep infinity`. After step 5, end that
+command and start the timer again.
+
 ```sh
 # 1. Stop everything that uses the DB. Keep postgres running.
 docker compose stop api celery pg_backup
 
 # 2. Check the dump, then replace the database's contents with it.
-#    It runs in one transaction that stops on the first error, so a dump that
-#    does not load leaves the present data untouched.
+#    It runs in one transaction that stops on the first error and commits only
+#    once the whole dump has been read, so a dump that does not load, or a
+#    connection that drops, leaves the present data untouched.
 #    -U/-d default to POSTGRES_USER/POSTGRES_DB (postgres/local unless
 #    env_file overrides them). Confirm before running against production.
 DUMP=backups/local-20260518T040000Z.sql.gz
 gunzip -t "$DUMP" && {
-    echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
-    gunzip -c "$DUMP"
+    echo 'BEGIN; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+    gunzip -c "$DUMP" && echo 'COMMIT;'
 } | docker compose exec -T postgres psql -U postgres -d local \
-    -v ON_ERROR_STOP=1 --single-transaction --quiet
+    -v ON_ERROR_STOP=1 --quiet
 
 # 3. Bring services back up, and nginx with them: it keeps the old api address.
 docker compose up -d api celery pg_backup
@@ -118,10 +125,6 @@ just migrate
 # 5. Rebuild the search indexes from the restored DB — from HERE, not ../api.
 just sync-all-search-indexes
 ```
-
-On beta, the deploy timer can start a deploy in the middle. Hold its lock in a
-second terminal until step 5 is done:
-`flock /run/lock/archetype-deploy.lock sleep infinity`.
 
 The Meilisearch rebuild is required because the indexes will still
 reference rows from the pre-restore state.
