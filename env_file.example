@@ -103,7 +103,7 @@ PASV_MAX_PORT=21110
 
 # Choices
 # The kinds of document this site describes: list your own. A type that a record
-# already has stays valid even if it is not listed.
+# already has stays valid even if it is not listed. At most 20 characters each.
 HISTORICAL_ITEM_TYPES="Manuscript,Charter,Letter,Document"
 HISTORICAL_ITEM_HAIR_TYPES="FHFH,FHHF,HFFH,HFHF,Mixed"
 REPOSITORY_TYPES="Library,Institution,Person,Online Resource,Unknown"
