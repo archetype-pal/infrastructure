@@ -1,0 +1,31 @@
+# Old addresses of an Archetype 2 site, which publications cite. Works where the
+# import kept the ids of images, manuscripts, hands and scribes. Old filters are
+# dropped, because their names mean something else now. An address with no rule
+# here, or an unknown id, is a 404.
+absolute_redirect off;
+
+# The frontend replaces the 0 with the image's manuscript. Temporary (302), because
+# these links can also name one annotation, which cannot be opened yet.
+location ~ ^/digipal/page/(\d+)(/|$) { return 302 /manuscripts/0/images/$1; }
+location ~ ^/digipal/page/?$ { return 301 /search/images; }
+
+location ~ ^/digipal/(manuscripts|hands|scribes)/(\d+)(/|$) { return 301 /$1/$2; }
+location ~ ^/digipal/(manuscripts|hands|scribes)/?$ { return 301 /search/$1; }
+
+location ~ ^/digipal/(quick)?search(/|$) {
+    set $old_record $arg_result_type/$arg_id;
+    if ($old_record ~ ^(manuscripts|hands|scribes)/\d+$) { return 302 /$old_record; }
+    if ($arg_result_type ~ ^(manuscripts|images|scribes|hands|graphs|texts|clauses|people|places)$) {
+        return 302 /search/$arg_result_type?keyword=$arg_terms;
+    }
+    return 302 /search?keyword=$arg_terms;
+}
+
+location ~ ^/digipal/collection/?$ { return 301 /collection; }
+
+# Posts. Add a line above the category rule for a category that has a section of
+# its own now, for example:
+# location ~ ^/blog/category/news/?$ { return 302 /publications/news; }
+location ~ ^/blog/category/ { return 302 /publications/blogs; }
+location ~ ^/blog/?$ { return 302 /publications/blogs; }
+location ~ ^/blog/(?!tag/)([^/]+)/?$ { return 302 /publications/$1; }
