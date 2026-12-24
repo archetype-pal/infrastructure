@@ -18,6 +18,10 @@ location ~ ^/digipal/(quick)?search(/|$) {
     if ($arg_result_type ~ ^(manuscripts|images|scribes|hands|graphs|texts|clauses|people|places)$) {
         return 302 /search/$arg_result_type?keyword=$arg_terms;
     }
+    if ($arg_basic_search_type ~ ^(manuscripts|images|scribes|hands|graphs|texts|clauses|people|places)$) {
+        return 302 /search/$arg_basic_search_type?keyword=$arg_terms;
+    }
+    if ($uri ~ ^/digipal/search/graph(/|$)) { return 302 /search/graphs?keyword=$arg_terms; }
     return 302 /search?keyword=$arg_terms;
 }
 
@@ -28,4 +32,6 @@ location ~ ^/digipal/collection/?$ { return 301 /collection; }
 # location ~ ^/blog/category/news/?$ { return 302 /publications/news; }
 location ~ ^/blog/category/ { return 302 /publications/blogs; }
 location ~ ^/blog/?$ { return 302 /publications/blogs; }
-location ~ ^/blog/(?!tag/)([^/]+)/?$ { return 302 /publications/$1; }
+# Only the characters a slug has: nginx would write anything else, even a line
+# break, into the answer's headers.
+location ~ ^/blog/(?!tag/)([\w-]+)/?$ { return 302 /publications/$1; }
