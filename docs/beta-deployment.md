@@ -44,7 +44,7 @@ On the host: `systemctl list-timers archetype-poll.timer` shows the next run,
 `journalctl -u archetype-poll.service` the deploy output. The maintenance
 workflow's `status` task prints both.
 
-`deploy.sh` prunes unused images older than three days, pulls, restarts,
+`deploy.sh` prunes unused images older than a day, pulls, restarts,
 migrates, collects static, then smoke-tests through nginx with the public Host
 header. If any step fails it restores the
 previous pins in `.env` and restarts on them.
