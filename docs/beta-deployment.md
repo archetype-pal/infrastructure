@@ -44,7 +44,7 @@ On the host: `systemctl list-timers archetype-poll.timer` shows the next run,
 `journalctl -u archetype-poll.service` the deploy output. The maintenance
 workflow's `status` task prints both.
 
-`deploy.sh` prunes unused images older than three days, pulls, restarts,
+`deploy.sh` prunes unused images older than a day, pulls, restarts,
 migrates, collects static, then smoke-tests through nginx with the public Host
 header. If any step fails it restores the
 previous pins in `.env` and restarts on them.
@@ -73,7 +73,8 @@ in `env_file`. Images from before that change have them baked in and ignore it.
 3. `cloudflared tunnel create <name>` on a machine logged in to Cloudflare; copy
    the credentials JSON to `/srv/archetype/cloudflared/credentials.json` and
    `chown 65532:65532` it (the cloudflared image runs as that uid).
-4. Write `env_file` and `.env` (see the keys below) with fresh secrets.
+4. Write `env_file` and `.env` (see the keys below) with fresh secrets, and put
+   back `site.d/*.conf` from your copy.
 5. Copy media: `rsync -a --partial media/ root@HOST:/srv/archetype/media/`.
 6. `docker compose up -d --wait postgres meilisearch redis`, then restore a
    custom-format (`pg_dump -Fc`) dump:
@@ -135,7 +136,6 @@ defaults to 2) and the `SIPI_*` hardening keys.
 Compose reads these only from here: its `environment:` values override
 `env_file`, and SIPI gets no `env_file` at all.
 
-`env_file`: everything in `env_file.example`, plus `CELERY_BROKER_URL`,
-`CELERY_RESULT_BACKEND`, `SECURE_SSL_REDIRECT=False` and
-`INTERNAL_API_URL=http://api`. With `MEILI_ENV=production`, also set
+`env_file`: everything in `env_file.example`, plus `CELERY_BROKER_URL` and
+`CELERY_RESULT_BACKEND`. With `MEILI_ENV=production`, also set
 `MEILISEARCH_API_KEY` to the value of `MEILI_MASTER_KEY`.

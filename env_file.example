@@ -5,9 +5,6 @@ SITE_NAME="Default Archetype"
 # Database
 # Change the username and password for improved security.
 # Keep POSTGRES_DB, POSTGRES_USER, and POSTGRES_PASSWORD aligned with DATABASE_URL.
-# Only the scripts/upgrade-postgres-*.sh helpers read POSTGRES_IMAGE here, as the
-# image to upgrade to; compose takes it from `.env` (default postgres:19.0-bookworm).
-POSTGRES_IMAGE=postgres:19.0-bookworm
 POSTGRES_DB=local
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=password
@@ -20,9 +17,10 @@ DATABASE_URL="postgresql://postgres:password@postgres:5432/local"
 #   not from this file, and defaults to development), set a long random
 #   MEILI_MASTER_KEY (>= 16 bytes) here, and set MEILISEARCH_API_KEY to the same
 #   value so the api and celery containers can authenticate.
-# - LOCAL DEV: leave MEILI_ENV unset to run without a key.
-MEILI_MASTER_KEY=""
-MEILISEARCH_API_KEY=""
+# - LOCAL DEV: leave MEILI_ENV unset and both keys commented out to run without a
+#   key. Don't set them to "": Meilisearch then refuses every request.
+# MEILI_MASTER_KEY=
+# MEILISEARCH_API_KEY=
 
 # Search auto-sync: every write to a model a search index depends on pushes an
 # incremental update to Meilisearch (an msDesc area edit re-syncs only its item
@@ -76,6 +74,12 @@ DOMAIN=localhost
 # DisallowedHost (a 400) otherwise, which silently empties SSR-rendered sections.
 ALLOWED_HOSTS=localhost,api
 
+# Where the frontend's server reaches the API: straight over the compose network
+# instead of out through the public address and back. These calls are plain HTTP,
+# so Django must not redirect them; nginx or Cloudflare already enforces HTTPS.
+INTERNAL_API_URL=http://api
+SECURE_SSL_REDIRECT=False
+
 # CORS origins are the http/https + domain names that will run your frontend.
 CORS_ALLOWED_ORIGINS=http://localhost
 
@@ -86,6 +90,17 @@ CSRF_TRUSTED_ORIGINS=http://localhost
 # Optional: when unset, the backend uses the first CORS_ALLOWED_ORIGINS entry.
 FRONTEND_URL=http://localhost
 
+# Outgoing email: notices of comments awaiting approval, and error reports to
+# ADMIN_EMAILS. Unset, nothing is sent: messages only appear in the logs.
+# EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+# EMAIL_HOST=smtp.example.org
+# EMAIL_PORT=587
+# EMAIL_HOST_USER=
+# EMAIL_HOST_PASSWORD=
+# DEFAULT_FROM_EMAIL=archetype@example.org
+# SERVER_EMAIL=archetype@example.org
+# ADMIN_EMAILS=you@example.org
+
 ## FTP server is used to upload images to the server
 FTP_USER=archetype_user
 FTP_PASS=password
@@ -95,27 +110,10 @@ PASV_MAX_PORT=21110
 
 # ----------------------------------------------------------------------
 
-# Application configuration
-ENABLE_PUBLICATIONS_APP=true
-APP_NAME_MANUSCRIPTS=Manuscripts
-
-# Model names
-MODEL_DISPLAY_NAME_HISTORICAL_ITEM="Historical Item"
-MODEL_DISPLAY_NAME_CATALOGUE_NUMBER="Catalogue Number"
-MODEL_DISPLAY_NAME_POSITION="Position"
-MODEL_DISPLAY_NAME_DATE="Date"
-
-# Field names
-FIELD_DISPLAY_NAME_HISTORICAL_ITEM_HAIR_TYPE="Hair Type"
-FIELD_DISPLAY_NAME_CURRENT_ITEM_SHELFMARK=str, "Shelfmark"
-FIELD_DISPLAY_NAME_DATE_MIN="Minimum weight"
-FIELD_DISPLAY_NAME_DATE_MAX="Maximum weight"
-FIELD_DISPLAY_LOCUS="Locus"
-ITEM_IMAGE_DEFAULT_MODEL="manuscripts.HistoricalItem"
-# ADMIN_HIDDEN_FIELDS={"manuscripts.HistoricalItem": []}
-
 # Choices
-HISTORICAL_ITEM_TYPES="Agreement,Brieve,Brieve-Charter,Charter,Charter/Brieve,Diploma,Inquest,Letter,Memorandum,Notification,Notitia,Papal letter,Receipt,Settlement"
+# The kinds of document this site describes: list your own. A type that a record
+# already has stays valid even if it is not listed. At most 20 characters each.
+HISTORICAL_ITEM_TYPES="Manuscript,Charter,Letter,Document"
 HISTORICAL_ITEM_HAIR_TYPES="FHFH,FHHF,HFFH,HFHF,Mixed"
 REPOSITORY_TYPES="Library,Institution,Person,Online Resource,Unknown"
 CHARACTER_ITEM_TYPES="Majuscule Letter,Minuscule Letter,Numeral,Punctuation,Symbol,Accent"

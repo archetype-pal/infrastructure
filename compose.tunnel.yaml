@@ -23,3 +23,6 @@ services:
       - ./nginx.tunnel.conf:/etc/nginx/templates/default.conf.template:ro
       - ./html:/var/www/certbot:ro
       - ./nginx-entrypoint.sh:/docker-entrypoint.d/nginx-entrypoint.sh:ro
+    # For /_assistant/webhook (nginx.tunnel.conf): a host service, not a container.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

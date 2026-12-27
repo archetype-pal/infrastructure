@@ -1,6 +1,6 @@
 # SIPI (IIIF image server)
 
-Both stacks run the same pinned tag: **`daschswiss/sipi:v10.0.0`**.
+Both stacks run the same pinned tag: **`daschswiss/sipi:v11.0.0`**.
 
 - `compose.yaml` (`image_server`) is beta/production and mounts `sipi-config/`.
 - `backend/compose.yaml` is local dev + CI and uses the image's stock config,
@@ -29,7 +29,7 @@ major than production serves.
    then bump production and open a few manuscripts on beta.
 
 To roll back, revert the tag. `sipi.config.lua` loads and serves images on
-v5.0.1 through v10.0.0, but v5 does not recognise the renamed `cache_dir` /
+v5.0.1 through v11.0.0, but v5 does not recognise the renamed `cache_dir` /
 `cache_size` keys, so it runs uncached again (as it always did).
 
 ## Config notes
@@ -46,6 +46,8 @@ v5.0.1 through v10.0.0, but v5 does not recognise the renamed `cache_dir` /
   root-owned, so the `14:50` user cannot write there. Before this was fixed,
   production SIPI silently ran with caching disabled. Restart the container
   to clear the cache: the v10 image no longer has an `/api/cache` endpoint.
+- **No curl or OpenSSL (v11+).** The healthcheck runs `/sbin/sipi health
+  --port 1024`. Anything else that execs curl or openssl in the container fails.
 - **Routes.** The config defines no Lua routes (`routes = {}`). nginx still
   denies `/sipi/api/*` as defence in depth.
 - **Lua sandbox (v10+).** Lua scripts may use only `os.getenv`, `os.clock` and
@@ -60,7 +62,7 @@ v5.0.1 through v10.0.0, but v5 does not recognise the renamed `cache_dir` /
 ## Licensing
 
 SIPI is AGPL-3.0, the same licence as this repository, `backend` and
-`frontend`. It was AGPL-3.0 at every tag from v5.0.1 to v10.0.0, so upgrading
+`frontend`. It was AGPL-3.0 at every tag from v5.0.1 to v11.0.0, so upgrading
 does not change our obligations. We run the unmodified upstream image. The
 only SIPI-derived files we ship are `sipi-config/*.lua`, which are AGPL-3.0 and
 keep their upstream copyright headers. The image links Kakadu (JPEG 2000) under

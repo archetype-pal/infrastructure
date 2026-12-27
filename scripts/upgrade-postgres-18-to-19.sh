@@ -1,360 +1,143 @@
 #!/usr/bin/env bash
+# Copy the PostgreSQL 18 volume into a new PostgreSQL 19 volume: every database, role
+# and password. The old volume is only read. See docs/postgresql-19-upgrade.md.
+#
+# If anything fails, or on Ctrl-C, the unfinished volume is removed and the containers
+# that were stopped are started again, still on PostgreSQL 18.
+#
+#   scripts/upgrade-postgres-18-to-19.sh [--yes]
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT_DIR"
+say() { printf '\n==> %s\n' "$*"; }
+die() { echo "ERROR: $*" >&2; exit 1; }
+setting() { docker compose config | sed -n "s/^      $1: //p" | head -n1 | tr -d "\"'"; }
 
-read_env_value() {
-  local file="$1"
-  local key="$2"
-  local line=""
-  local value=""
-
-  [[ -f "$file" ]] || return 0
-
-  line="$(grep -E "^[[:space:]]*${key}=" "$file" | tail -n 1 || true)"
-  [[ -n "$line" ]] || return 0
-
-  value="${line#*=}"
-  value="${value%$'\r'}"
-  value="${value#\"}"
-  value="${value%\"}"
-  value="${value#\'}"
-  value="${value%\'}"
-  printf '%s' "$value"
-}
-
-database_name_from_url() {
-  local value="$1"
-  [[ -n "$value" ]] || return 0
-
-  value="${value%%\?*}"
-  value="${value%/}"
-  value="${value##*/}"
-  [[ -n "$value" && "$value" != *:* ]] || return 0
-  printf '%s' "$value"
-}
-
-ENV_FILE="${INFRA_ENV_FILE:-env_file}"
-ENV_POSTGRES_IMAGE="$(read_env_value "$ENV_FILE" POSTGRES_IMAGE)"
-ENV_POSTGRES_DB="$(read_env_value "$ENV_FILE" POSTGRES_DB)"
-ENV_POSTGRES_USER="$(read_env_value "$ENV_FILE" POSTGRES_USER)"
-ENV_POSTGRES_PASSWORD="$(read_env_value "$ENV_FILE" POSTGRES_PASSWORD)"
-DATABASE_URL_VALUE="${DATABASE_URL:-$(read_env_value "$ENV_FILE" DATABASE_URL)}"
-RESOLVED_DATABASE_NAME="$(database_name_from_url "$DATABASE_URL_VALUE")"
-
-OLD_IMAGE="${POSTGRES_OLD_IMAGE:-postgres:18.6-bookworm}"
-NEW_IMAGE="${POSTGRES_IMAGE:-${ENV_POSTGRES_IMAGE:-postgres:19.0-bookworm}}"
-PROJECT_NAME="${COMPOSE_PROJECT_NAME:-archetype}"
-OLD_VOLUME="${POSTGRES_OLD_VOLUME:-${PROJECT_NAME}_postgres18}"
-NEW_VOLUME="${POSTGRES_NEW_VOLUME:-${PROJECT_NAME}_postgres19}"
-DB_USER="${POSTGRES_USER:-${ENV_POSTGRES_USER:-postgres}}"
-DB_NAME="${POSTGRES_DB:-${ENV_POSTGRES_DB:-${RESOLVED_DATABASE_NAME:-local}}}"
-DB_PASSWORD="${POSTGRES_PASSWORD:-${ENV_POSTGRES_PASSWORD:-password}}"
-DB_NAMES=()
-DATABASE_SELECTION="auto-discover all non-template databases except postgres"
-
-export POSTGRES_IMAGE="$NEW_IMAGE"
-export POSTGRES_DB="$DB_NAME"
-export POSTGRES_USER="$DB_USER"
-export POSTGRES_PASSWORD="$DB_PASSWORD"
-
-# env_file copied from an older env_file.example pins an 18 image here, which
-# would initialise PostgreSQL 18 data in the new volume and wedge the upgrade.
-case "$NEW_IMAGE" in
-  *:19|*:19[.-]*) ;;
-  *) echo "ERROR: POSTGRES_IMAGE is ${NEW_IMAGE}; set it to a PostgreSQL 19 image in env_file, .env and the shell." >&2; exit 1 ;;
+case "${1:-}" in
+    --yes) assume_yes=true ;;
+    "") assume_yes=false ;;
+    *) die "Usage: $0 [--yes]" ;;
 esac
 
-if [[ -n "${POSTGRES_DATABASES:-}" ]]; then
-  IFS=',' read -r -a DB_NAMES <<< "$POSTGRES_DATABASES"
-  DATABASE_SELECTION="${POSTGRES_DATABASES}"
+# One upgrade at a time, and no deploy meanwhile: this is deploy.sh's lock.
+if [ -w /run/lock ]; then
+    exec 9>/run/lock/archetype-deploy.lock
+    flock -n 9 || die "A deploy or another upgrade is running; try again once it has finished."
 fi
 
-BACKUP_ROOT="${POSTGRES_UPGRADE_BACKUP_ROOT:-backups/postgres-upgrade}"
-STAMP="$(date +%Y%m%dT%H%M%S)"
-BACKUP_DIR="${POSTGRES_UPGRADE_BACKUP_DIR:-${BACKUP_ROOT}/${STAMP}}"
-OLD_CONTAINER="${POSTGRES_UPGRADE_OLD_CONTAINER:-${PROJECT_NAME}-postgres18-upgrade}"
-RUN_MIGRATIONS=true
-ASSUME_YES=false
+# As compose resolves them, from .env and the shell.
+project="$(docker compose config | sed -n 's/^name: //p')"
+image="$(docker compose config --images postgres)"
+user="$(setting POSTGRES_USER)"
+old="${project}_postgres18"
+new="${project}_postgres19"
+old_image=postgres:18.7-bookworm
+work=backups/postgres-upgrade
+marker="$work/INCOMPLETE" # scripts/check-postgres-volume.sh looks for it
+dump_dir="$work/$(date +%Y%m%dT%H%M%S)"
 
-usage() {
-  cat <<EOF
-Usage: $0 [--yes] [--skip-migrate]
+[[ "$image" == *:19* ]] || die "Compose would start ${image}, not PostgreSQL 19. Remove POSTGRES_IMAGE from .env."
+docker volume inspect "$old" >/dev/null 2>&1 || die "There is no ${old} volume to upgrade."
+version="$(docker run --rm -v "$old:/v:ro" "$old_image" cat /v/18/docker/PG_VERSION)"
+[ "$version" = 18 ] || die "${old} holds PostgreSQL ${version:-unknown} data, not 18."
+if docker volume inspect "$new" >/dev/null 2>&1 && [ ! -e "$marker" ]; then
+    die "${new} already exists, so nothing was changed. If the upgrade has been done, there is nothing to do.
+If the stack was started too early and the site is empty, run: docker compose down && docker volume rm ${new}"
+fi
+mkdir -p "$dump_dir" 2>/dev/null ||
+    die "Cannot write to ${work}. Docker creates backups/ as root; run: sudo chown $(id -un) backups"
 
-Migrates the infrastructure Docker Compose database from the legacy
-PostgreSQL 18 volume (${OLD_VOLUME}) into the PostgreSQL 19 volume
-(${NEW_VOLUME}).
+echo "Copies ${old} (PostgreSQL 18) into ${new} (${image})."
+echo "The site is down meanwhile. ${old} is kept."
+if [ "$assume_yes" = false ]; then
+    read -r -p 'Type "upgrade" to continue: ' reply
+    [ "$reply" = upgrade ] || die "Aborted; nothing was changed."
+fi
 
-Environment overrides:
-  INFRA_ENV_FILE              default: ${ENV_FILE}
-  POSTGRES_OLD_IMAGE          default: ${OLD_IMAGE}
-  POSTGRES_IMAGE              default: ${NEW_IMAGE}
-  POSTGRES_OLD_VOLUME         default: ${OLD_VOLUME}
-  POSTGRES_NEW_VOLUME         default: ${NEW_VOLUME}
-  POSTGRES_USER               default: ${DB_USER}
-  POSTGRES_DB                 default connection database: ${DB_NAME}
-  POSTGRES_DATABASES          optional comma-separated database list
-  POSTGRES_PASSWORD           default: password or env_file value
-  POSTGRES_UPGRADE_BACKUP_DIR default: ${BACKUP_DIR}
-EOF
-}
+say "Fetching ${image}"
+docker pull -q "$image"
 
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --yes|-y)
-      ASSUME_YES=true
-      ;;
-    --skip-migrate)
-      RUN_MIGRATIONS=false
-      ;;
-    --help|-h)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "Unknown argument: $1" >&2
-      usage >&2
-      exit 2
-      ;;
-  esac
-  shift
-done
+old_container="${project}-upgrade-from-18"
+new_container="${project}-upgrade-to-19"
+stopped="$(docker compose ps -q api celery pg_backup postgres)"
 
-log() {
-  printf '\n==> %s\n' "$*"
-}
-
-die() {
-  echo "ERROR: $*" >&2
-  exit 1
-}
-
-require_command() {
-  command -v "$1" >/dev/null 2>&1 || die "Missing required command: $1"
-}
-
-volume_exists() {
-  docker volume inspect "$1" >/dev/null 2>&1
-}
-
-volume_pg_version() {
-  local volume="$1"
-  local image="$2"
-
-  docker run --rm -v "${volume}:/volume:ro" "$image" bash -lc '
-    if [[ -f /volume/PG_VERSION ]]; then
-      cat /volume/PG_VERSION
-      exit 0
+finish() {
+    status=$?
+    trap - EXIT
+    trap '' INT TERM
+    docker stop -t 60 "$old_container" "$new_container" >/dev/null 2>&1 || true
+    docker rm -f "$old_container" "$new_container" >/dev/null 2>&1 || true
+    [ "$status" -eq 0 ] && exit 0
+    echo "ERROR: the upgrade did not finish. ${old} still has all your data." >&2
+    if ! docker volume inspect "$new" >/dev/null 2>&1 || docker volume rm "$new" >/dev/null; then rm -f "$marker"; fi
+    if [ -n "$stopped" ] && docker start $stopped >/dev/null; then
+        docker compose restart nginx >/dev/null 2>&1 || true # it keeps the old addresses
+        echo "What was stopped is running again, as before. Fix the cause above, then run this again." >&2
     fi
+    exit "$status"
+}
+trap finish EXIT
+trap 'exit 130' INT TERM
 
-    if [[ -f /volume/18/docker/PG_VERSION ]]; then
-      cat /volume/18/docker/PG_VERSION
-      exit 0
-    fi
+say "Stopping what uses the database"
+docker compose stop api celery pg_backup postgres
+docker rm -f "$old_container" "$new_container" >/dev/null 2>&1 || true
+[ -z "$(docker ps -q --filter "volume=$old")" ] || die "A container still uses ${old}."
 
-    if [[ -f /volume/19/docker/PG_VERSION ]]; then
-      cat /volume/19/docker/PG_VERSION
-      exit 0
-    fi
+# Leftovers of an upgrade that was killed.
+if [ -e "$marker" ] && docker volume inspect "$new" >/dev/null 2>&1; then docker volume rm "$new"; fi
+touch "$marker"
 
-    exit 1
-  ' 2>/dev/null || true
+start() { # container, volume, image, major
+    docker run -d --name "$1" -v "$2:/var/lib/postgresql" -e "PGDATA=/var/lib/postgresql/$4/docker" \
+        -e POSTGRES_USER="$user" -e POSTGRES_DB=postgres -e POSTGRES_HOST_AUTH_METHOD=scram-sha-256 \
+        -e POSTGRES_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')" "$3" >/dev/null
+    for _ in $(seq 60); do
+        # Over TCP: while a new volume is set up, a temporary server answers on the socket.
+        docker exec "$1" pg_isready -q -h 127.0.0.1 && return 0
+        sleep 1
+    done
+    docker logs --tail 20 "$1" >&2
+    die "PostgreSQL $4 did not start."
+}
+# "schema.table rows" for every table of every database.
+count_rows() { # container
+    docker exec "$1" psql -U "$user" -d postgres -v ON_ERROR_STOP=1 -Atc \
+        "SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY 1" | while IFS= read -r db; do
+        echo "[$db]"
+        docker exec "$1" psql -U "$user" -d "$db" -v ON_ERROR_STOP=1 -Atc \
+            "SELECT format('%I.%I ', schemaname, tablename) || (xpath('/row/c/text()', query_to_xml(
+                 format('SELECT count(*) AS c FROM %I.%I', schemaname, tablename), false, true, '')))[1]::text
+             FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1" </dev/null
+    done
 }
 
-wait_for_old_postgres() {
-  for _ in {1..60}; do
-    if docker exec "$OLD_CONTAINER" pg_isready -U "$DB_USER" -d postgres >/dev/null 2>&1; then
-      return 0
-    fi
-    sleep 1
-  done
+say "Copying everything out of PostgreSQL 18, to ${dump_dir}"
+start "$old_container" "$old" "$old_image" 18
+(umask 077 && docker exec "$old_container" pg_dumpall -U "$user" | gzip >"$dump_dir/everything.sql.gz")
+count_rows "$old_container" >"$dump_dir/rows-18.txt"
+docker stop "$old_container" >/dev/null
 
-  docker logs "$OLD_CONTAINER" >&2 || true
-  die "Timed out waiting for temporary PostgreSQL 18 container."
-}
+say "Loading it into PostgreSQL 19"
+start "$new_container" "$new" "$image" 19
+# A new server already has its superuser. The dump's next line gives it its old password.
+gunzip -c "$dump_dir/everything.sql.gz" |
+    LC_ALL=C grep -avxF -e "CREATE ROLE ${user};" -e "CREATE ROLE \"${user}\";" |
+    docker exec -i "$new_container" psql -U "$user" -d postgres -v ON_ERROR_STOP=1 -q >/dev/null
 
-wait_for_new_postgres() {
-  for _ in {1..60}; do
-    # Over TCP: on a fresh volume the entrypoint's temporary init server answers
-    # on the socket only, and is shut down right after.
-    if docker compose exec -T postgres pg_isready -h 127.0.0.1 -U "$DB_USER" -d postgres >/dev/null 2>&1; then
-      return 0
-    fi
-    sleep 1
-  done
-
-  docker compose logs postgres >&2 || true
-  die "Timed out waiting for PostgreSQL 19 compose service."
-}
-
-cleanup_old_container() {
-  docker rm -f "$OLD_CONTAINER" >/dev/null 2>&1 || true
-}
-
-require_command docker
-
-if ! docker compose version >/dev/null 2>&1; then
-  die "Docker Compose v2 is required."
-fi
-
-if ! volume_exists "$OLD_VOLUME"; then
-  log "No legacy PostgreSQL 18 volume found (${OLD_VOLUME})."
-  log "Starting a fresh PostgreSQL 19 database instead."
-  POSTGRES_IMAGE="$NEW_IMAGE" docker compose up -d postgres
-  wait_for_new_postgres
-  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "SHOW server_version;"'
-  exit 0
-fi
-
-OLD_VERSION="$(volume_pg_version "$OLD_VOLUME" "$OLD_IMAGE")"
-if [[ "$OLD_VERSION" != "18" ]]; then
-  die "Expected ${OLD_VOLUME} to contain PostgreSQL 18 data, found '${OLD_VERSION:-unknown}'."
-fi
-
-if volume_exists "$NEW_VOLUME"; then
-  NEW_VERSION="$(volume_pg_version "$NEW_VOLUME" "$NEW_IMAGE")"
-  if [[ -n "$NEW_VERSION" ]]; then
-    die "${NEW_VOLUME} already contains PostgreSQL ${NEW_VERSION} data. Refusing to overwrite it."
-  fi
-fi
-
-cat <<EOF
-This will migrate the infrastructure database:
-
-  old image:       ${OLD_IMAGE}
-  new image:       ${NEW_IMAGE}
-  old volume:      ${OLD_VOLUME}
-  new volume:      ${NEW_VOLUME}
-  databases:       ${DATABASE_SELECTION}
-  env file:        ${ENV_FILE}
-  backup dir:      ${BACKUP_DIR}
-  run migrations:  ${RUN_MIGRATIONS}
-
-The old PostgreSQL 18 volume is not deleted.
-EOF
-
-if [[ "$ASSUME_YES" != "true" ]]; then
-  printf '\nType "upgrade" to continue: '
-  read -r reply
-  [[ "$reply" == "upgrade" ]] || die "Aborted."
-fi
-
-mkdir -p "$BACKUP_DIR"
-cat > "${BACKUP_DIR}/manifest.txt" <<EOF
-timestamp=${STAMP}
-old_image=${OLD_IMAGE}
-new_image=${NEW_IMAGE}
-old_volume=${OLD_VOLUME}
-new_volume=${NEW_VOLUME}
-database_selection=${DATABASE_SELECTION}
-env_file=${ENV_FILE}
-EOF
-
-# Hold deploy.sh's lock: once the new volume exists its guard lets a deploy
-# through, and a poll-triggered one would start the stack mid-restore.
-if [[ -w /run/lock ]]; then
-  exec 9>/run/lock/archetype-deploy.lock
-  flock -n 9 || die "A deploy is running; rerun once it has finished."
-fi
-
-trap cleanup_old_container EXIT
-
-log "Stopping compose services that may read or write PostgreSQL."
-docker compose stop api celery pg_backup postgres >/dev/null 2>&1 || true
-
-log "Starting temporary PostgreSQL 18 container."
-cleanup_old_container
-docker run -d \
-  --name "$OLD_CONTAINER" \
-  -e POSTGRES_PASSWORD="$DB_PASSWORD" \
-  -e POSTGRES_USER="$DB_USER" \
-  -e POSTGRES_DB="$DB_NAME" \
-  -e PGDATA=/var/lib/postgresql/18/docker \
-  -v "${OLD_VOLUME}:/var/lib/postgresql" \
-  "$OLD_IMAGE" >/dev/null
-
-wait_for_old_postgres
-
-if [[ ${#DB_NAMES[@]} -eq 0 ]]; then
-  log "Discovering databases in PostgreSQL 18 volume."
-  while IFS= read -r db_name; do
-    [[ -n "$db_name" ]] && DB_NAMES+=("$db_name")
-  done < <(
-    docker exec "$OLD_CONTAINER" psql -U "$DB_USER" -d postgres -Atc \
-      "SELECT datname FROM pg_database WHERE datistemplate = false AND datname <> 'postgres' ORDER BY datname;"
-  )
-fi
-
-if [[ ${#DB_NAMES[@]} -eq 0 ]]; then
-  die "No databases selected for migration."
-fi
-
-printf 'databases=%s\n' "${DB_NAMES[*]}" >> "${BACKUP_DIR}/manifest.txt"
-
-docker exec "$OLD_CONTAINER" psql -U "$DB_USER" -d postgres -Atc "SHOW server_version;" \
-  > "${BACKUP_DIR}/old-server-version.txt"
-
-for db_name in "${DB_NAMES[@]}"; do
-  dump_file="${BACKUP_DIR}/pg18-${db_name}.dump"
-
-  log "Dumping PostgreSQL 18 database ${db_name} to ${dump_file}."
-  docker exec "$OLD_CONTAINER" pg_dump \
-    -U "$DB_USER" \
-    --format=custom \
-    --clean \
-    --if-exists \
-    --no-owner \
-    --no-privileges \
-    "$db_name" > "$dump_file"
-
-  [[ -s "$dump_file" ]] || die "Dump file is empty: ${dump_file}"
-done
-
-log "Stopping temporary PostgreSQL 18 container."
-cleanup_old_container
-trap - EXIT
-
-log "Starting PostgreSQL 19 compose service."
-POSTGRES_IMAGE="$NEW_IMAGE" docker compose up -d postgres
-wait_for_new_postgres
-
-docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -Atc "SHOW server_version;"' \
-  > "${BACKUP_DIR}/new-server-version.txt"
-
-if ! grep -q '^19\.' "${BACKUP_DIR}/new-server-version.txt"; then
-  die "PostgreSQL 19 did not start. Version was: $(cat "${BACKUP_DIR}/new-server-version.txt")"
-fi
-
-for db_name in "${DB_NAMES[@]}"; do
-  dump_file="${BACKUP_DIR}/pg18-${db_name}.dump"
-
-  log "Ensuring target database ${db_name} exists in PostgreSQL 19."
-  docker compose exec -T -e TARGET_DB="$db_name" postgres sh -c \
-    'if ! psql -U "$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '\''$TARGET_DB'\''" | grep -qx 1; then createdb -U "$POSTGRES_USER" "$TARGET_DB"; fi'
-
-  log "Restoring ${db_name} dump into PostgreSQL 19."
-  docker compose exec -T -e TARGET_DB="$db_name" postgres sh -c \
-    'pg_restore --exit-on-error --clean --if-exists --no-owner --no-privileges -U "$POSTGRES_USER" -d "$TARGET_DB"' \
-    < "$dump_file"
-done
-
-log "Analyzing restored database."
-docker compose exec -T postgres sh -c 'vacuumdb -U "$POSTGRES_USER" --all --analyze-in-stages'
-
-if [[ "$RUN_MIGRATIONS" == "true" ]]; then
-  log "Running Django migrations."
-  docker compose run --rm api python manage.py migrate
-fi
-
-log "PostgreSQL 19 migration complete."
-docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "SHOW server_version;"'
+say "Comparing the rows of every table"
+count_rows "$new_container" >"$dump_dir/rows-19.txt"
+[ "$(grep -vc '^\[' "$dump_dir/rows-18.txt")" -gt 0 ] || die "No tables were found."
+diff "$dump_dir/rows-18.txt" "$dump_dir/rows-19.txt" || die "Some tables do not have the same rows."
+docker exec "$new_container" vacuumdb -q -U "$user" --all --analyze-only
+docker stop "$new_container" >/dev/null
+rm -f "$marker"
 
 cat <<EOF
 
-Backup artifacts:
-  ${BACKUP_DIR}
+PostgreSQL 19 is ready. The site is still stopped: start it as step 4 of
+docs/postgresql-19-upgrade.md says.
 
-The old PostgreSQL 18 volume remains available as:
-  ${OLD_VOLUME}
+  Copy of everything:   ${dump_dir}/everything.sql.gz (it holds password hashes)
+  Old data, for going back: the ${old} volume
 EOF

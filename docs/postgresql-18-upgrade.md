@@ -1,6 +1,8 @@
 # PostgreSQL 18 Upgrade
 
-This stack runs PostgreSQL 18 on the Debian *bookworm* base (`POSTGRES_IMAGE`, default set in `compose.yaml`). Stay on bookworm: the data directory's collation was created against glibc 2.36, and the trixie base (2.41) trips a collation-version mismatch that would force a REINDEX.
+**This stack now runs PostgreSQL 19.** To upgrade from 17, check out the last commit whose `compose.yaml` has `postgres18`, follow this page there, then come back and follow [the PostgreSQL 19 upgrade](./postgresql-19-upgrade.md).
+
+PostgreSQL 18 ran on the Debian *bookworm* base (`POSTGRES_IMAGE`, default set in `compose.yaml`). Stay on bookworm: the data directory's collation was created against glibc 2.36, and the trixie base (2.41) trips a collation-version mismatch that would force a REINDEX.
 
 PostgreSQL major versions cannot reuse an older major-version data directory in place. PostgreSQL 18 Docker images also use versioned `PGDATA` under `/var/lib/postgresql/18/docker`, so this Compose file mounts a new `postgres18` volume at `/var/lib/postgresql`.
 

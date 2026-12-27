@@ -55,7 +55,7 @@ deploy() {
     set_pin FRONTEND_IMAGE "$2"
     # Digest-pinned images never count as dangling, so -a. Images still in use,
     # including the rollback pins, are kept.
-    docker image prune -a -f --filter "until=72h" >/dev/null
+    docker image prune -a -f --filter "until=24h" >/dev/null
     docker compose pull --quiet
     up
     # `docker compose run` inside these recipes reads stdin; detach it so a
@@ -69,17 +69,7 @@ deploy() {
     smoke
 }
 
-# A Postgres major bump points compose at a new volume. Bringing the stack up
-# before the upgrade script has filled it would serve an empty database, so
-# stop here, before any container changes (docs/postgresql-19-upgrade.md).
-project="$(docker compose config | sed -n 's/^name: //p')"
-pg_volume="$(docker compose config --volumes | grep -E '^postgres[0-9]+$')"
-if ! docker volume inspect "${project}_${pg_volume}" >/dev/null 2>&1 &&
-    docker volume ls -q | grep -qE "^${project}_postgres[0-9]*$"; then
-    echo "Volume ${project}_${pg_volume} does not exist but an older Postgres volume does." >&2
-    echo "Run the Postgres major upgrade before deploying; nothing was changed." >&2
-    exit 1
-fi
+scripts/check-postgres-volume.sh
 
 echo "Deploying backend=$backend frontend=$frontend"
 # Bash ignores `set -e` inside a function called as an `if` or `||` condition,
