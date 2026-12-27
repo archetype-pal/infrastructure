@@ -57,7 +57,7 @@ deploy() {
     set_pin BACKEND_IMAGE "$backend"
     set_pin FRONTEND_IMAGE "$frontend"
     # As in deploy.sh: digest-pinned images never count as dangling, so -a.
-    docker image prune -a -f --filter "until=72h" >/dev/null
+    docker image prune -a -f --filter "until=24h" >/dev/null
     docker compose pull --quiet --ignore-buildable
     manage migrate --noinput
     docker compose up -d --remove-orphans --wait --wait-timeout 300

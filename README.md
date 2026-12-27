@@ -40,31 +40,38 @@ Following the instructions require a little bit of a technical background.
     container starts. Frontend images built before this have one domain baked in
     and ignore these settings.
 
-    Existing deployments with PostgreSQL 17 data need a one-time database upgrade before starting the normal PostgreSQL 18 stack. Follow [the PostgreSQL 18 upgrade runbook](./docs/postgresql-18-upgrade.md) first.
+    Existing deployments with PostgreSQL 18 data need a one-time database upgrade before starting the normal PostgreSQL 19 stack. Follow [the PostgreSQL 19 upgrade runbook](./docs/postgresql-19-upgrade.md) first (from PostgreSQL 17, first run [the PostgreSQL 18 upgrade](./docs/postgresql-18-upgrade.md) from the last commit whose `compose.yaml` has `postgres18`).
 
-3. Run the project in the background 
+3. Point an `A record` for `DOMAIN` at your server, get a certificate, then run
+    the project in the background
     ```bash
+    >>> just certbot-first
     >>> just up-bg
     ```
     The default `nginx.conf` serves HTTPS only, and nginx will not start until
     a certificate for `DOMAIN` exists (see
     [TLS certificates](#tls-certificates) below). Behind a Cloudflare Tunnel,
-    layer `compose.tunnel.yaml` on top instead: plain HTTP, no certificates.
+    skip `certbot-first` and layer `compose.tunnel.yaml` on top instead: plain
+    HTTP, no certificates.
     [docs/beta-deployment.md](./docs/beta-deployment.md) describes that setup.
 4. Run the database migrations
     ```bash
     >>> just migrate
     ```
-5. Collect the static files. Without them, API pages opened in a browser (the
+5. Create the first admin account. A new database has none.
+    ```bash
+    >>> docker compose exec api python manage.py createsuperuser
+    ```
+6. Collect the static files. Without them, API pages opened in a browser (the
    browsable API) return a 500.
     ```bash
     >>> just collectstatic
     ```
-6. Build the search indexes (creates the Meilisearch schemas and loads documents from the DB)
+7. Build the search indexes (creates the Meilisearch schemas and loads documents from the DB)
     ```bash
     >>> just reindex
     ```
-7. Open `https://<DOMAIN>` in your browser.
+8. Open `https://<DOMAIN>` in your browser.
 
 > Run `just` (or `just --list`) at any time to see every available command.
 
@@ -132,19 +139,16 @@ The default stack needs a certificate for `DOMAIN` (set in `env_file`).
 `nginx.conf` reads `certs/live/$DOMAIN/fullchain.pem` and `privkey.pem`, and
 nginx does not start while they are missing.
 
-Point an `A record` for the domain at your server, then run:
+Point an `A record` for the domain at your server, then get the first one:
 ```bash
->>> just certbot
->>> docker compose restart nginx
+>>> just certbot-first
 ```
+It stops nginx if it is running and answers Let's Encrypt's challenge on port 80
+itself; run `just up-bg` afterwards.
 
-`just certbot` answers Let's Encrypt's challenge through nginx on port 80. On a
-host that has no certificate yet, nginx is not running, so that first run
-fails: get the first certificate into `certs/live/$DOMAIN/` another way
-(certbot's standalone mode does not need nginx).
-
-> Certificates expire after 90 days. Re-run `just certbot` (then restart nginx)
-> to renew, or wire it into a cron job on the host.
+> Certificates expire after 90 days. Renew with `just certbot`, which goes
+> through the running nginx, then `docker compose restart nginx`, or wire both
+> into a cron job on the host.
 
 ## troubleshooting
 Since this setup process is very delicate, it's important to know how to check the logs.  

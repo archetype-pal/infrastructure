@@ -35,20 +35,20 @@ services:
     # created with 2.36, and the trixie base (glibc 2.41) triggers a collation
     # version mismatch that would force a REINDEX. The postgres image isn't
     # CVE-scanned by CD, so a newer base buys nothing here.
-    image: ${POSTGRES_IMAGE:-postgres:18.7-bookworm}
+    image: ${POSTGRES_IMAGE:-postgres:19.0-bookworm}
     restart: unless-stopped
     volumes:
-      # PostgreSQL 18 Docker images use versioned PGDATA under /var/lib/postgresql.
-      # Keep the volume mounted at the parent so future major upgrades can use
-      # the official versioned layout.
-      - postgres18:/var/lib/postgresql
+      # PostgreSQL 18+ Docker images use versioned PGDATA under /var/lib/postgresql.
+      # Each major gets its own volume; the previous one is kept for rollback
+      # (see docs/postgresql-19-upgrade.md).
+      - postgres19:/var/lib/postgresql
     environment:
       - POSTGRES_HOST=localhost
       - POSTGRES_PORT=5432
       - POSTGRES_DB=${POSTGRES_DB:-local}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-password}
-      - PGDATA=/var/lib/postgresql/18/docker
+      - PGDATA=/var/lib/postgresql/19/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
@@ -103,15 +103,16 @@ services:
     healthcheck:
       # The api image is minimal; use Python (always present) rather than
       # assuming curl/wget. Any HTTP response (even a 4xx HTTPError) from the
-      # schema endpoint proves the WSGI app is up and routing; a connection
+      # version endpoint proves the WSGI app is up and routing; a connection
       # refusal (process not serving) raises URLError and fails the check.
       # urllib raises HTTPError on 4xx/5xx, so swallow it via contextlib.suppress.
       # X-Forwarded-Proto: https stops SECURE_SSL_REDIRECT from bouncing the probe to https.
+      # Host: api is in ALLOWED_HOSTS; 127.0.0.1 is not, and logged an error on every probe.
       test:
         - "CMD"
         - "python"
         - "-c"
-        - "import urllib.request,urllib.error,contextlib; exec(\"with contextlib.suppress(urllib.error.HTTPError): urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:80/api/v1/schema/', headers={'X-Forwarded-Proto': 'https'}), timeout=5)\")"
+        - "import urllib.request,urllib.error,contextlib; exec(\"with contextlib.suppress(urllib.error.HTTPError): urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:80/api/v1/version/', headers={'X-Forwarded-Proto': 'https', 'Host': 'api'}), timeout=5)\")"
       interval: 30s
       timeout: 10s
       retries: 3
@@ -190,6 +191,7 @@ services:
       - ./certs:/etc/nginx/certs:ro
       - ./html:/var/www/certbot:ro
       - ./nginx-entrypoint.sh:/docker-entrypoint.d/nginx-entrypoint.sh:ro
+      - ./site.d:/etc/nginx/site.d:ro
       # Served directly at /media (see nginx.conf); same corpus as api and SIPI.
       - ${MEDIA_HOST_PATH:-./storage/media}:/srv/media:ro
     entrypoint: ["/bin/sh", "/docker-entrypoint.d/nginx-entrypoint.sh"]
@@ -460,7 +462,7 @@ services:
   # See infrastructure/docs/backup-runbook.md for restore steps and the
   # off-site copy policy.
   pg_backup:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     env_file: env_file
     command:
       - sh
@@ -478,12 +480,14 @@ services:
           if pg_dump "$$DATABASE_URL" | gzip > "$$out.partial"; then
             mv "$$out.partial" "$$out"
             echo "[pg_backup] OK $$(wc -c < "$$out") bytes"
+            # Only after a good dump: while they fail, the old ones are all there is.
+            find /backups -name 'local-*.sql.gz' -mtime +14 -delete
           else
             echo "[pg_backup] FAILED — leaving $$out.partial for inspection" >&2
           fi
-          # Failed partials age out with the dumps, so a sidecar that keeps
-          # failing holds about two weeks of them, not an ever-growing pile.
-          find /backups -name 'local-*.sql.gz*' -mtime +14 -delete
+          # Failed partials age out either way, so a sidecar that keeps failing
+          # holds about two weeks of them, not an ever-growing pile.
+          find /backups -name 'local-*.sql.gz.partial' -mtime +14 -delete
           sleep 86400
         done
     volumes:
@@ -493,7 +497,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  postgres18:
+  postgres19:
   logs:
   meilisearch_data:
   redis_data:
