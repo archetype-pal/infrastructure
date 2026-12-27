@@ -69,6 +69,8 @@ deploy() {
     smoke
 }
 
+scripts/check-postgres-volume.sh
+
 echo "Deploying backend=$backend frontend=$frontend"
 # Bash ignores `set -e` inside a function called as an `if` or `||` condition,
 # so a failed migration would carry on to "Deploy OK". Run the steps in a

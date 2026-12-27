@@ -185,6 +185,9 @@ cleanup_old_container() {
 
 require_command docker
 
+docker compose config --volumes | grep -x postgres18 >/dev/null ||
+  die "This checkout runs a newer PostgreSQL. Check out the last commit whose compose.yaml has postgres18, run this there, then come back."
+
 if ! docker compose version >/dev/null 2>&1; then
   die "Docker Compose v2 is required."
 fi

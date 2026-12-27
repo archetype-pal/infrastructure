@@ -15,12 +15,17 @@ default:
 
 # --- Stack lifecycle ---------------------------------------------------------
 
+# Every recipe that can start postgres, or create its volume, depends on this.
+[private]
+check-postgres-volume:
+    @./scripts/check-postgres-volume.sh
+
 # Start the full stack in the foreground
-up:
+up: check-postgres-volume
     docker compose up
 
 # Start the full stack detached (background). bg stands for background.
-up-bg:
+up-bg: check-postgres-volume
     docker compose up -d
 
 alias up-background := up-bg
@@ -29,7 +34,7 @@ alias up-background := up-bg
 down:
     docker compose down --remove-orphans
 
-# Stop the stack AND delete volumes — DESTROYS the database
+# Stop the stack AND delete volumes — DESTROYS the database (volumes of older PostgreSQL versions are kept)
 down-volumes:
     docker compose down -v --remove-orphans
 
@@ -78,7 +83,7 @@ collectstatic:
 # column on the database configured for the Django API. Idempotent. Fixes
 # UniqueViolation after explicit-id imports/restores when a sequence drifts
 # below MAX(id). Handles both serial and identity sequences.
-sync-sequences:
+sync-sequences: check-postgres-volume
     #!/usr/bin/env bash
     set -euo pipefail
     docker compose run --rm api python - <<'PY'
@@ -123,25 +128,25 @@ migrate: sync-sequences
     docker compose run --rm api python manage.py migrate
 
 # Open a Django shell_plus in the api container
-shell:
+shell: check-postgres-volume
     docker compose run --rm --remove-orphans api python manage.py shell_plus
 
 # Open a bash shell in the api container
-bash:
+bash: check-postgres-volume
     docker compose run --rm api bash
 
 # --- Search (Meilisearch) ----------------------------------------------------
 
 # Create indexes + settings only (no documents)
-setup-search-indexes:
+setup-search-indexes: check-postgres-volume
     docker compose run --rm api python manage.py setup_search_indexes
 
 # Sync every index from the database
-sync-all-search-indexes:
+sync-all-search-indexes: check-postgres-volume
     docker compose run --rm api python manage.py sync_all_search_indexes
 
 # Sync one index from the DB, e.g. `just sync-search-index item-parts`
-sync-search-index INDEX:
+sync-search-index INDEX: check-postgres-volume
     docker compose run --rm api python manage.py sync_search_index {{INDEX}}
 
 # Rebuild all search indexes from the DB (schema + documents)
@@ -150,7 +155,7 @@ reindex: setup-search-indexes sync-all-search-indexes
 # --- Celery ------------------------------------------------------------------
 
 # Inspect active Celery workers
-celery_status:
+celery_status: check-postgres-volume
     docker compose run --rm api celery -A config inspect active
 
 # --- Backoffice upload storage ------------------------------------------------
@@ -166,13 +171,13 @@ celery_status:
 # The chown runs inside the api image (as root) so no host sudo is needed.
 
 # One-time setup: create the upload storage dirs and chown them to the service user
-setup-upload-storage:
+setup-upload-storage: check-postgres-volume
     docker compose run --rm --no-deps -u root api sh -c 'dirs="/app/storage/uploads_tmp /app/storage/media/uploads /app/storage/media/carousel /app/storage/media/partners /app/storage/media/branding"; mkdir -p $dirs && chown -R archetype:archetype $dirs'
 
 # --- Database backup / PostgreSQL --------------------------------------------
 
 # Take a one-off gzipped pg_dump into ./backups/ (see docs/backup-runbook.md)
-backup:
+backup: check-postgres-volume
     docker compose run --rm pg_backup sh -c 'set -eu -o pipefail; out=/backups/local-manual-$(date -u +%Y%m%dT%H%M%SZ).sql.gz; pg_dump "$DATABASE_URL" | gzip > "$out.partial"; mv "$out.partial" "$out"; echo "$out"'
 
 # Print the running PostgreSQL server version
@@ -187,10 +192,14 @@ psql:
 postgres-upgrade-17-to-18:
     ./scripts/upgrade-postgres-17-to-18.sh
 
+# Upgrade an existing PG18 volume to PG19 (see docs/postgresql-19-upgrade.md)
+postgres-upgrade-18-to-19:
+    ./scripts/upgrade-postgres-18-to-19.sh
+
 # --- TLS / certificates ------------------------------------------------------
 
 # Get the first certificate for the DOMAIN in env_file; nginx cannot start without one, so certbot answers on port 80 itself
-certbot-first *ARGS:
+certbot-first *ARGS: check-postgres-volume
     #!/usr/bin/env bash
     set -euo pipefail
     domain="$(grep -E '^[[:space:]]*DOMAIN=' env_file | tail -n1 | cut -d= -f2- | tr -d '"' | xargs)"
@@ -199,7 +208,7 @@ certbot-first *ARGS:
     docker compose run --rm --no-deps -p 80:80 certbot certonly --standalone -d "$domain" {{ARGS}}
 
 # Renew the Let's Encrypt certificate for the DOMAIN set in env_file, through the running nginx
-certbot:
+certbot: check-postgres-volume
     #!/usr/bin/env bash
     set -euo pipefail
     domain="$(grep -E '^[[:space:]]*DOMAIN=' env_file | tail -n1 | cut -d= -f2- | tr -d '"' | xargs)"
