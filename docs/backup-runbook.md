@@ -23,8 +23,8 @@ The `pg_backup` service in `infrastructure/compose.yaml`:
   fail, the old ones stay.
 - Partial writes land at `*.sql.gz.partial` so a half-written file is
   never confused with a real backup. On a clean run it's renamed in
-  place; on a failed run it stays for inspection and ages out with the
-  dumps after 14 days. The pipeline runs under `pipefail`, so a failed
+  place; on a failed run it stays for inspection and goes after 14 days,
+  whether or not later dumps succeed. The pipeline runs under `pipefail`, so a failed
   `pg_dump` counts as a failure even though `gzip` succeeds.
 
 Not covered by this runbook (and **not** in the dump):
