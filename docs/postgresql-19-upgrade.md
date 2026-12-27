@@ -25,13 +25,13 @@ The site is down from step 3 until step 4 is done, a few minutes on beta.
    - Run `just backup` and copy the dump off the server. (After the update this recipe refuses, but step 3 also makes a full dump before it changes anything.)
    - On beta, make sure that no deploy starts meanwhile: `systemctl stop archetype-poll.timer`, and check that no Deploy beta run is active. A deploy starts the timer again.
 2. **Update this repository** to the version with PostgreSQL 19. On beta, merging does that; its deploy then stops at the check and the site keeps running on 18.
-3. **Copy the data.** If another stack uses this PostgreSQL, stop it first. On beta that is the AI preview: `docker compose stop` in `/srv/archetype/preview`.
+3. **Copy the data.** Over SSH, run this inside `tmux`. If another stack uses this PostgreSQL, stop it first. On beta that is the AI preview: `docker compose stop` in `/srv/archetype/preview`.
 
    ```bash
    just postgres-upgrade-18-to-19
    ```
 
-   It stops `api`, `celery`, `pg_backup` and `postgres`, dumps every database with its roles and passwords, loads the dump into PostgreSQL 19, and compares the number of rows in every table. If anything fails, or you press Ctrl-C, it removes the unfinished copy and starts PostgreSQL 18 again.
+   It stops `api`, `celery`, `pg_backup` and `postgres`, dumps every database with its roles and passwords, loads the dump into PostgreSQL 19, and compares the number of rows in every table. If anything fails, you press Ctrl-C or the connection drops, it removes the unfinished copy and starts PostgreSQL 18 again.
 
    The dump, in `backups/postgres-upgrade/<timestamp>/`, holds password hashes. Copy it off the server too, and keep it private.
 4. **Start the site.** On beta, run the Deploy beta workflow by hand, then `docker compose up -d` in `/srv/archetype/preview`. Elsewhere:

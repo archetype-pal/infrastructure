@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 
 say() { printf '\n==> %s\n' "$*"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
-setting() { docker compose config | sed -n "s/^      $1: //p" | head -n1 | tr -d "\"'"; }
+setting() { docker compose config postgres | sed -n "s/^      $1: //p" | head -n1 | tr -d "\"'"; }
 
 case "${1:-}" in
     --yes) assume_yes=true ;;
@@ -61,23 +61,25 @@ old_container="${project}-upgrade-from-18"
 new_container="${project}-upgrade-to-19"
 stopped="$(docker compose ps -q api celery pg_backup postgres)"
 
+finished=false
 finish() {
     status=$?
+    set +e # with the terminal gone every echo fails, and the undo must still run
     trap - EXIT
-    trap '' INT TERM
+    trap '' HUP INT TERM PIPE
     docker stop -t 60 "$old_container" "$new_container" >/dev/null 2>&1 || true
     docker rm -f "$old_container" "$new_container" >/dev/null 2>&1 || true
-    [ "$status" -eq 0 ] && exit 0
+    [ "$finished" = true ] && exit 0
     echo "ERROR: the upgrade did not finish. ${old} still has all your data." >&2
     if ! docker volume inspect "$new" >/dev/null 2>&1 || docker volume rm "$new" >/dev/null; then rm -f "$marker"; fi
     if [ -n "$stopped" ] && docker start $stopped >/dev/null; then
         docker compose restart nginx >/dev/null 2>&1 || true # it keeps the old addresses
         echo "What was stopped is running again, as before. Fix the cause above, then run this again." >&2
     fi
-    exit "$status"
+    exit $((status ? status : 1))
 }
 trap finish EXIT
-trap 'exit 130' INT TERM
+trap 'exit 130' HUP INT TERM PIPE
 
 say "Stopping what uses the database"
 docker compose stop api celery pg_backup postgres
@@ -87,6 +89,9 @@ docker rm -f "$old_container" "$new_container" >/dev/null 2>&1 || true
 # Leftovers of an upgrade that was killed.
 if [ -e "$marker" ] && docker volume inspect "$new" >/dev/null 2>&1; then docker volume rm "$new"; fi
 touch "$marker"
+# With compose's labels, or every later start warns that the volume is not its own.
+docker volume create --label "com.docker.compose.project=$project" \
+    --label com.docker.compose.volume=postgres19 "$new" >/dev/null
 
 start() { # container, volume, image, major
     docker run -d --name "$1" -v "$2:/var/lib/postgresql" -e "PGDATA=/var/lib/postgresql/$4/docker" \
@@ -132,6 +137,7 @@ diff "$dump_dir/rows-18.txt" "$dump_dir/rows-19.txt" || die "Some tables do not 
 docker exec "$new_container" vacuumdb -q -U "$user" --all --analyze-only
 docker stop "$new_container" >/dev/null
 rm -f "$marker"
+finished=true
 
 cat <<EOF
 
