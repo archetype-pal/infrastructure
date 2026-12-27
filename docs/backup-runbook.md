@@ -4,8 +4,8 @@ This is the operational contract for the Archetype Postgres database. It
 covers what is dumped, where the dumps land, how to verify them, and how
 to restore from one — both partially (single table) and fully.
 
-The on-disk Postgres data directory (the `postgres18` volume, mounted at
-`/var/lib/postgresql` with `PGDATA=/var/lib/postgresql/18/docker`)
+The on-disk Postgres data directory (the `postgres19` volume, mounted at
+`/var/lib/postgresql` with `PGDATA=/var/lib/postgresql/19/docker`)
 is **not** a backup. Volume corruption, an accidental `docker compose
 down -v`, or a host disk failure all destroy it in one step. The logical
 dumps produced by the `pg_backup` sidecar are the source of truth for
@@ -19,11 +19,12 @@ The `pg_backup` service in `infrastructure/compose.yaml`:
 - Runs `pg_dump` once every 24 hours, gzipped, to `./backups/` on the
   host (bind-mount, host-readable without entering the container).
 - Filenames: `local-YYYYMMDDTHHMMSSZ.sql.gz` (UTC, sortable).
-- Retention: 14 days; older dumps are deleted on each run.
+- Retention: 14 days; older dumps go after each good one. While dumps
+  fail, the old ones stay.
 - Partial writes land at `*.sql.gz.partial` so a half-written file is
   never confused with a real backup. On a clean run it's renamed in
-  place; on a failed run it stays for inspection and ages out with the
-  dumps after 14 days. The pipeline runs under `pipefail`, so a failed
+  place; on a failed run it stays for inspection and goes after 14 days,
+  whether or not later dumps succeed. The pipeline runs under `pipefail`, so a failed
   `pg_dump` counts as a failure even though `gzip` succeeds.
 
 Not covered by this runbook (and **not** in the dump):
@@ -92,24 +93,36 @@ parallel database" below.
 it, and `docker compose` must resolve *this* stack's `compose.yaml` (project
 `archetype`) — see the warning after step 5.
 
-```sh
-# 1. Stop services that write to the DB. Keep postgres running.
-docker compose stop api celery
+On beta, a deploy can start in the middle. Before step 1, stop its timer with
+`systemctl stop archetype-poll.timer`, and hold the lock against the
+`deploy-beta` workflow in a second terminal:
+`flock /run/lock/archetype-deploy.lock sleep infinity`. After step 5, end that
+command and run the `deploy-beta` workflow: it starts the timer again and
+deploys any image published in the meantime.
 
-# 2. Drop and recreate the target database.
+```sh
+# 1. Stop everything that uses the DB. Keep postgres running.
+docker compose stop api celery pg_backup
+
+# 2. Check the dump, then replace the database's contents with it.
+#    It runs in one transaction that stops on the first error and commits only
+#    once the whole dump has been read, so a dump that does not load, or a
+#    connection that drops, leaves the present data untouched.
 #    -U/-d default to POSTGRES_USER/POSTGRES_DB (postgres/local unless
 #    env_file overrides them). Confirm before running against production.
-docker compose exec postgres psql -U postgres -d postgres \
-    -c "DROP DATABASE local;"
-docker compose exec postgres psql -U postgres -d postgres \
-    -c "CREATE DATABASE local OWNER postgres;"
+DUMP=backups/local-20260518T040000Z.sql.gz
+gunzip -t "$DUMP" && {
+    echo 'BEGIN; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+    gunzip -c "$DUMP" && echo 'COMMIT;'
+} | docker compose exec -T postgres psql -U postgres -d local \
+    -v ON_ERROR_STOP=1 --quiet
 
-# 3. Restore the dump (replace with the dump you want).
-gunzip -c backups/local-20260518T040000Z.sql.gz \
-    | docker compose exec -T postgres psql -U postgres -d local
+# 3. Bring services back up, and nginx with them: it keeps the old api address.
+docker compose up -d api celery pg_backup
+docker compose restart nginx
 
-# 4. Bring services back up.
-docker compose up -d api celery
+# 4. Apply the migrations that are newer than the dump.
+just migrate
 
 # 5. Rebuild the search indexes from the restored DB — from HERE, not ../api.
 just sync-all-search-indexes
@@ -158,8 +171,8 @@ haven't proved you have.
 
 ## Bumping retention
 
-`pg_backup` deletes dumps, and failed partials, older than 14 days. Edit the `-mtime +14`
-flag in `infrastructure/compose.yaml` to change it. Don't drop below
+`pg_backup` deletes dumps, and failed partials, older than 14 days. Edit both `-mtime +14`
+flags in `infrastructure/compose.yaml` to change it. Don't drop below
 7 days unless off-site retention covers the difference.
 
 ## Manual one-shot dump
@@ -180,5 +193,5 @@ Use this before a destructive migration or schema rebase. It prints the dump's
 path; if the dump fails it exits non-zero and leaves only the `.partial`.
 
 **Manual dumps are reaped on the same 14-day schedule.** The retention sweep
-matches `local-*.sql.gz*`, and `local-manual-…` matches it too. If a pre-migration
+matches `local-*.sql.gz`, and `local-manual-…` matches it too. If a pre-migration
 safety dump needs to outlive two weeks, copy it somewhere outside `./backups/`.

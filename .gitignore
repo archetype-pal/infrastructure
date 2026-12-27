@@ -14,3 +14,6 @@ storage/
 
 # Written by scripts/preview-deploy.sh
 nginx.preview.conf
+
+# Rules of one installation (site.d/README.md)
+site.d/*.conf
