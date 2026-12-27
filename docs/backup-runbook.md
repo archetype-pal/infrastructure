@@ -19,11 +19,12 @@ The `pg_backup` service in `infrastructure/compose.yaml`:
 - Runs `pg_dump` once every 24 hours, gzipped, to `./backups/` on the
   host (bind-mount, host-readable without entering the container).
 - Filenames: `local-YYYYMMDDTHHMMSSZ.sql.gz` (UTC, sortable).
-- Retention: 14 days; older dumps are deleted on each run.
+- Retention: 14 days; older dumps go after each good one. While dumps
+  fail, the old ones stay.
 - Partial writes land at `*.sql.gz.partial` so a half-written file is
   never confused with a real backup. On a clean run it's renamed in
-  place; on a failed run it stays for inspection and ages out with the
-  dumps after 14 days. The pipeline runs under `pipefail`, so a failed
+  place; on a failed run it stays for inspection and goes after 14 days,
+  whether or not later dumps succeed. The pipeline runs under `pipefail`, so a failed
   `pg_dump` counts as a failure even though `gzip` succeeds.
 
 Not covered by this runbook (and **not** in the dump):
@@ -170,8 +171,8 @@ haven't proved you have.
 
 ## Bumping retention
 
-`pg_backup` deletes dumps, and failed partials, older than 14 days. Edit the `-mtime +14`
-flag in `infrastructure/compose.yaml` to change it. Don't drop below
+`pg_backup` deletes dumps, and failed partials, older than 14 days. Edit both `-mtime +14`
+flags in `infrastructure/compose.yaml` to change it. Don't drop below
 7 days unless off-site retention covers the difference.
 
 ## Manual one-shot dump
@@ -192,5 +193,5 @@ Use this before a destructive migration or schema rebase. It prints the dump's
 path; if the dump fails it exits non-zero and leaves only the `.partial`.
 
 **Manual dumps are reaped on the same 14-day schedule.** The retention sweep
-matches `local-*.sql.gz*`, and `local-manual-…` matches it too. If a pre-migration
+matches `local-*.sql.gz`, and `local-manual-…` matches it too. If a pre-migration
 safety dump needs to outlive two weeks, copy it somewhere outside `./backups/`.

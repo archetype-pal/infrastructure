@@ -7,7 +7,7 @@ Cloudflare Tunnel. No web ports are open; SSH is the only inbound service.
 |---|---|
 | Host | `root@65.109.239.185` (key-only SSH) |
 | Checkout | `/srv/archetype/infrastructure` |
-| Media corpus | `/srv/archetype/media` (`MEDIA_HOST_PATH`) |
+| Media corpus | `/srv/archetype/media` (`MEDIA_HOST_PATH`), on its own Hetzner volume, `archetype-media`; its two mounts are in `/etc/fstab` |
 | Tunnel | `archetype-beta`, credentials in `/srv/archetype/cloudflared/` |
 | Compose files | `compose.yaml` + `compose.tunnel.yaml` + `compose.cloudflared.yaml`, selected by `COMPOSE_FILE` in `.env` |
 

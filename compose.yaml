@@ -327,12 +327,14 @@ services:
           if pg_dump "$$DATABASE_URL" | gzip > "$$out.partial"; then
             mv "$$out.partial" "$$out"
             echo "[pg_backup] OK $$(wc -c < "$$out") bytes"
+            # Only after a good dump: while they fail, the old ones are all there is.
+            find /backups -name 'local-*.sql.gz' -mtime +14 -delete
           else
             echo "[pg_backup] FAILED — leaving $$out.partial for inspection" >&2
           fi
-          # Failed partials age out with the dumps, so a sidecar that keeps
-          # failing holds about two weeks of them, not an ever-growing pile.
-          find /backups -name 'local-*.sql.gz*' -mtime +14 -delete
+          # Failed partials age out either way, so a sidecar that keeps failing
+          # holds about two weeks of them, not an ever-growing pile.
+          find /backups -name 'local-*.sql.gz.partial' -mtime +14 -delete
           sleep 86400
         done
     volumes:
