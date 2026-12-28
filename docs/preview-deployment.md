@@ -29,7 +29,8 @@ After a fresh copy of the database, embed it again:
 ```sh
 docker compose run -d --name ai-embed ai-api sh -c 'for e in hog ink trocr; do
   nice -n 15 python manage.py embed_glyphs --encoder $e || exit 1
-done; python manage.py compare_hands && python manage.py sync_search_index graphs'
+  [ $e != hog ] || python manage.py compare_hands
+done; python manage.py sync_search_index graphs'
 ```
 
 `compare_hands` fills "similar hands" from the `hog` vectors; without it that list
