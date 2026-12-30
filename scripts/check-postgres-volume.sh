@@ -6,6 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+docker compose config --services | grep -x postgres >/dev/null || exit 0 # the AI preview uses beta's
+
 project="$(docker compose config | sed -n 's/^name: //p')"
 volume="${project}_$(docker compose config --volumes | grep -E '^postgres[0-9]+$')"
 image="$(docker compose config --images postgres)"
