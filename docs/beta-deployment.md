@@ -133,7 +133,9 @@ Gotchas found while building this host:
 `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `MEILI_ENV`,
 `REDIS_PASSWORD`, `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_CREDENTIALS_FILE`, and
 optionally `DRF_NUM_PROXIES` (defaults to 1), `WEB_CONCURRENCY` (API workers,
-defaults to 2) and the `SIPI_*` hardening keys.
+defaults to 2), `SIPI_MAX_WAITING` (picture requests that may wait, defaults to
+400), `SIPI_QUEUE_TIMEOUT` (seconds each may wait, defaults to 30) and the
+`SIPI_*` hardening keys.
 Compose reads these only from here: its `environment:` values override
 `env_file`, and SIPI gets no `env_file` at all.
 
