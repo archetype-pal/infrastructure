@@ -59,8 +59,9 @@ v5.0.1 through v11.0.0, but v5 does not recognise the renamed `cache_dir` /
   workers, and by default only twice the worker count may wait; the rest get
   `503` with `Retry-After: 1`. Other requests may use every worker and have no
   length limit. In both lanes a request waits at most 5 seconds by default.
-  The frontend asks for `max` when a letter crop is narrower than its
+  The frontend used to ask for `max` when a letter crop was narrower than its
   thumbnail, and browsers don't retry, so a page of 50 letter crops showed 13.
+  It now asks for the crop's own size (`!w,h`), except in the allograph gallery.
   `compose.yaml` sets `SIPI_MAX_WAITING=400` (full lane) and
   `SIPI_QUEUE_TIMEOUT=30` (both lanes). Measured on 4 CPUs and 2 GB: 200 new
   crops at once all arrive within 5 seconds, against 10 of 200 by default; 24
