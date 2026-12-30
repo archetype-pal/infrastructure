@@ -54,13 +54,17 @@ v5.0.1 through v11.0.0, but v5 does not recognise the renamed `cache_dir` /
   `os.date`, plus a whitelisted stdlib (no `io`/`debug`). `config.adminuser`
   and `config.password` are gone. `env_or()` in the config uses only
   `os.getenv`. The `admin` table is now inert.
-- **Waiting line (v10+).** A request that finds every worker busy waits in a
-  line. The default line is twice the worker count, for at most 5 seconds, and
-  the rest get `503` with `Retry-After: 1`. Browsers don't retry, so a page of
-  50 letter crops showed 13. `compose.yaml` sets `SIPI_MAX_WAITING=400` and
-  `SIPI_QUEUE_TIMEOUT=30`. Measured on 4 CPUs and 2 GB: 200 new crops at once
-  all arrive within 5 seconds, against 10 of 200 by default; 24 full-size pages
-  at once peak at about 700 MB.
+- **Waiting line (v10+).** SIPI sorts requests into two lanes. "Full" requests
+  (size `max` or a percentage, or 32 MiB and more of output) get half the
+  workers, and by default only twice the worker count may wait; the rest get
+  `503` with `Retry-After: 1`. Other requests may use every worker and have no
+  length limit. In both lanes a request waits at most 5 seconds by default.
+  The frontend asks for `max` when a letter crop is narrower than its
+  thumbnail, and browsers don't retry, so a page of 50 letter crops showed 13.
+  `compose.yaml` sets `SIPI_MAX_WAITING=400` (full lane) and
+  `SIPI_QUEUE_TIMEOUT=30` (both lanes). Measured on 4 CPUs and 2 GB: 200 new
+  crops at once all arrive within 5 seconds, against 10 of 200 by default; 24
+  full-size pages at once peak at about 700 MB.
 - **Admission control (v10+).** The default "advanced" tier also keeps decoding
   within a memory budget, and can answer 503/413 to very large requests. Leave
   it on: `SIPI_ADMISSION_MODE=basic` switches off the budget and does not
