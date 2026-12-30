@@ -152,10 +152,10 @@ services:
       - SIPI_ADMIN_USER=${SIPI_ADMIN_USER:-}
       - SIPI_ADMIN_PASSWORD=${SIPI_ADMIN_PASSWORD:-}
       - SIPI_LOGLEVEL=${SIPI_LOGLEVEL:-}
-      # A page of search results asks for 20 to 100 letter crops at once. By default
-      # SIPI lets only twice its worker count wait and answers the rest with 503,
-      # which leaves blank pictures. A waiting request costs no memory: the workers
-      # and SIPI's own memory budget still bound the decoding.
+      # Pages ask for many pictures at once. By default SIPI refuses (503) "full"
+      # requests (size `max`, as in the allograph gallery) beyond twice its worker
+      # count, and any request after 5 seconds of waiting; browsers don't retry.
+      # Waiting starts no decoding, so memory stays bounded. See docs/sipi.md.
       - SIPI_MAX_WAITING=${SIPI_MAX_WAITING:-400}
       - SIPI_QUEUE_TIMEOUT=${SIPI_QUEUE_TIMEOUT:-30}
     # No host `ports:` — SIPI is reached only via nginx (`location /sipi`) and the
