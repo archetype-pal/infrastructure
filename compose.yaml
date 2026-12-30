@@ -152,6 +152,12 @@ services:
       - SIPI_ADMIN_USER=${SIPI_ADMIN_USER:-}
       - SIPI_ADMIN_PASSWORD=${SIPI_ADMIN_PASSWORD:-}
       - SIPI_LOGLEVEL=${SIPI_LOGLEVEL:-}
+      # A page of search results asks for 20 to 100 letter crops at once. By default
+      # SIPI lets only twice its worker count wait and answers the rest with 503,
+      # which leaves blank pictures. A waiting request costs no memory: the workers
+      # and SIPI's own memory budget still bound the decoding.
+      - SIPI_MAX_WAITING=${SIPI_MAX_WAITING:-400}
+      - SIPI_QUEUE_TIMEOUT=${SIPI_QUEUE_TIMEOUT:-30}
     # No host `ports:` — SIPI is reached only via nginx (`location /sipi`) and the
     # internal compose network. Publishing 1024 on the host bypasses the nginx
     # route-denial that blocks SIPI's control routes (/api/exit, /api/upload, ...).

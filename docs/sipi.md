@@ -54,10 +54,17 @@ v5.0.1 through v11.0.0, but v5 does not recognise the renamed `cache_dir` /
   `os.date`, plus a whitelisted stdlib (no `io`/`debug`). `config.adminuser`
   and `config.password` are gone. `env_or()` in the config uses only
   `os.getenv`. The `admin` table is now inert.
-- **Admission control (v10+).** The default is the "advanced" tier, which can
-  answer 503/413 to very large requests. A 12000×9000 `full/max` JP2 render
-  passed in testing. If real manuscripts trip it, set
-  `SIPI_ADMISSION_MODE=basic` on `image_server`.
+- **Waiting line (v10+).** A request that finds every worker busy waits in a
+  line. The default line is twice the worker count, for at most 5 seconds, and
+  the rest get `503` with `Retry-After: 1`. Browsers don't retry, so a page of
+  50 letter crops showed 13. `compose.yaml` sets `SIPI_MAX_WAITING=400` and
+  `SIPI_QUEUE_TIMEOUT=30`. Measured on 4 CPUs and 2 GB: 200 new crops at once
+  all arrive within 5 seconds, against 10 of 200 by default; 24 full-size pages
+  at once peak at about 700 MB.
+- **Admission control (v10+).** The default "advanced" tier also keeps decoding
+  within a memory budget, and can answer 503/413 to very large requests. Leave
+  it on: `SIPI_ADMISSION_MODE=basic` switches off the budget and does not
+  lengthen the waiting line.
 
 ## Licensing
 
